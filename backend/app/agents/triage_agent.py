@@ -75,9 +75,17 @@ def triage_ticket(ticket: Dict[str, Any]) -> Dict[str, Any]:
             f"Title: {ticket.get('title', '')}\nDescription: {ticket.get('description', '')}",
             case_id,
         )
-        response_text = ai_result.get("response_text", "")
-        if response_text and ai_result.get("model_used") != "fallback-rule-based":
-            result = json.loads(response_text)
+        # Use pre-parsed field first (handles markdown-wrapped JSON automatically)
+        result = ai_result.get("parsed")
+        if not result and ai_result.get("model_used") != "fallback-rule-based":
+            import re as _re
+            raw = ai_result.get("response_text", "")
+            clean = _re.sub(r"```(?:json)?", "", raw).strip().strip("`")
+            try:
+                result = json.loads(clean)
+            except (json.JSONDecodeError, ValueError):
+                pass
+        if result and isinstance(result, dict) and "category" in result:
             return {
                 "status": "success",
                 "ticket_id": ticket.get("id"),

@@ -95,37 +95,42 @@ def triage_ticket(ticket: dict, case_id: str, run_id: str) -> dict:
     try:
         from app.ai.portkey_client import get_ai_client
         client = get_ai_client()
-        raw = client.call_triage(combined, case_id)
-        if raw and isinstance(raw, dict):
-            # Fallback mode returns model_used="fallback-rule-based" — skip AI parsing
-            if raw.get("model_used") == "fallback-rule-based":
-                raise ValueError("AI unavailable, using keyword classification")
-            response_text = raw.get("response_text", "")
-            # Strip markdown code fences if present
-            text = response_text.strip()
-            if text.startswith("```"):
-                text = "\n".join(text.split("\n")[1:]).rstrip("`").strip()
-            parsed = json.loads(text)
-            if not isinstance(parsed, dict) or "category" not in parsed:
-                raise ValueError("AI response missing required 'category' field")
-            result = TriageResult(
-                category=parsed.get("category", "policy"),
-                priority=parsed.get("priority", "medium"),
-                sensitivity=parsed.get("sensitivity", "low"),
-                intent=parsed.get("intent", "general_inquiry"),
-                reasoning=parsed.get("reasoning", ""),
-                confidence=float(parsed.get("confidence", 0.9)),
-            )
-            elapsed = int((datetime.utcnow() - start).total_seconds() * 1000)
-            return {
-                **result.model_dump(),
-                "status": "success",
-                "ticket_id": ticket.get("id"),
-                "case_id": case_id,
-                "run_id": run_id,
-                "model_used": "claude-haiku",
-                "duration_ms": elapsed,
-            }
+        if client.is_available:
+            raw = client.call_triage(combined, case_id)
+            parsed = raw.get("parsed")
+            if not parsed:
+                response_text = raw.get("response_text", "").strip()
+                if response_text.startswith("```"):
+                    response_text = "\n".join(response_text.split("\n")[1:]).rstrip("`").strip()
+                try:
+                    parsed = json.loads(response_text)
+                except (json.JSONDecodeError, ValueError):
+                    parsed = None
+            if parsed and isinstance(parsed, dict) and "category" in parsed:
+                result = TriageResult(
+                    category=parsed.get("category", "policy"),
+                    priority=parsed.get("priority", "medium"),
+                    sensitivity=parsed.get("sensitivity", "low"),
+                    intent=parsed.get("intent", "general_inquiry"),
+                    reasoning=parsed.get("reasoning", "AI classification"),
+                    confidence=float(parsed.get("confidence", 0.9)),
+                )
+                elapsed = int((datetime.utcnow() - start).total_seconds() * 1000)
+                tokens = raw.get("total_tokens", 0)
+                logger.info("AI triage success ticket=%s category=%s tokens=%d", case_id, result.category, tokens)
+                return {
+                    **result.model_dump(),
+                    "status": "success",
+                    "ticket_id": ticket.get("id"),
+                    "case_id": case_id,
+                    "run_id": run_id,
+                    "model_used": raw.get("model_used", "claude-haiku"),
+                    "tokens": tokens,
+                    "duration_ms": elapsed,
+                    "leave_days": parsed.get("leave_days"),
+                }
+            else:
+                logger.info("AI triage returned no parseable result, falling back")
     except Exception as exc:
         logger.info("AI triage not available (%s), using keyword classification", exc)
 

@@ -82,6 +82,29 @@ async def health_check():
     }
 
 
+@app.get("/ai/test", tags=["health"])
+async def test_ai():
+    """Quick test: send a one-line prompt to Portkey and return the raw result."""
+    from app.ai.portkey_client import get_ai_client, MODEL_HAIKU
+    client = get_ai_client()
+    if not client.is_available:
+        return {"ok": False, "error": "Portkey client not initialized"}
+    result = client.call_claude(
+        "Reply with exactly: {\"status\": \"ok\"}",
+        "ping",
+        model=MODEL_HAIKU,
+        max_tokens=50,
+        metadata={"agent_name": "health_test"},
+    )
+    return {
+        "ok": result.get("ok", False),
+        "model_used": result.get("model_used"),
+        "response": result.get("response_text", "")[:200],
+        "tokens": result.get("total_tokens", 0),
+        "latency_ms": result.get("latency_ms", 0),
+    }
+
+
 @app.get("/agents/status", tags=["agents"])
 async def agents_status():
     """Get status of all registered agents — 2 orchestrators + 8 subagents."""

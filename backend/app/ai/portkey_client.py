@@ -184,15 +184,20 @@ class PortkeyClient:
     def call_leave_decision(self, ticket: dict, balance: dict) -> Optional[dict]:
         system = (
             "You are an HR Leave Agent making policy-driven leave decisions.\n"
-            "Rules:\n"
+            "Company Leave Policy:\n"
+            "- Full-time employees: 24 days annual leave/year (accrued 2/month), 12 days sick leave/year.\n"
+            "- Requests must be submitted at least 5 working days in advance.\n"
             "- Annual leave <= 3 days with sufficient balance -> auto_approve\n"
-            "- Annual leave > 3 days OR insufficient balance -> manager_approval\n"
+            "- Annual leave > 3 days and <= 10 days -> manager_approval\n"
+            "- Annual leave > 10 consecutive days -> hr_approval (needs HR Operations confirmation)\n"
+            "- Annual leave with insufficient balance -> manager_approval\n"
             "- Sick leave <= 3 consecutive days -> auto_approve\n"
-            "- Sick leave > 3 consecutive days -> manager_approval (cert required)\n"
+            "- Sick leave > 3 consecutive days -> manager_approval (medical certificate required)\n"
             "- Casual leave <= 2 days -> auto_approve\n"
             "- Unpaid leave -> always manager_approval\n"
+            "- Parental leave: 26 weeks primary caregiver, 4 weeks secondary -> hr_approval\n"
             "Return ONLY valid JSON with keys: leave_type, requested_days, sufficient_balance, "
-            "recommendation (auto_approve|manager_approval|deny), summary, policy_citation"
+            "recommendation (auto_approve|manager_approval|hr_approval|deny), summary, policy_citation"
         )
         user = (
             f"Ticket: {ticket.get('title', '')} — {ticket.get('description', '')}\n"

@@ -18,17 +18,18 @@ from datetime import datetime, timedelta
 logger = logging.getLogger(__name__)
 
 LEAVE_BALANCES: Dict[str, Dict[str, int]] = {
-    "emp001": {"annual": 20, "sick": 10, "casual": 5},
-    "emp002": {"annual": 18, "sick": 10, "casual": 5},
-    "emp003": {"annual": 15, "sick": 8,  "casual": 3},
-    "mgr001": {"annual": 22, "sick": 10, "casual": 5},
-    "mgr002": {"annual": 20, "sick": 10, "casual": 5},
-    "mgr003": {"annual": 20, "sick": 10, "casual": 5},
-    "hr001":  {"annual": 22, "sick": 10, "casual": 5},
-    "hr002":  {"annual": 20, "sick": 10, "casual": 5},
-    "hr003":  {"annual": 20, "sick": 10, "casual": 5},
+    "emp001": {"annual": 24, "sick": 12, "casual": 5},
+    "emp002": {"annual": 24, "sick": 12, "casual": 5},
+    "emp003": {"annual": 24, "sick": 12, "casual": 5},
+    "mgr001": {"annual": 24, "sick": 12, "casual": 5},
+    "mgr002": {"annual": 24, "sick": 12, "casual": 5},
+    "mgr003": {"annual": 24, "sick": 12, "casual": 5},
+    "hr001":  {"annual": 24, "sick": 12, "casual": 5},
+    "hr002":  {"annual": 24, "sick": 12, "casual": 5},
+    "hr003":  {"annual": 24, "sick": 12, "casual": 5},
 }
 
+# Policy: requests <= 3 days auto-approve; > 3 and <= 10 → manager; > 10 → HR
 _AUTO_APPROVE_DAYS = {"annual": 3, "sick": 3, "casual": 2}
 
 
@@ -64,7 +65,7 @@ def process_leave_request(ticket: Dict[str, Any]) -> Dict[str, Any]:
                     "model": "claude-via-portkey",
                 }
     except Exception as e:
-        logger.debug("AI leave decision skipped: %s", e)
+        logger.warning("AI leave decision failed: %s", e)
 
     # ── 2. Rule-based fallback ────────────────────────────────
     return _rule_based_decision(ticket, balance, combined, case_id)
