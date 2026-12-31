@@ -19,9 +19,9 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# ── Models (AWS Bedrock via Portkey) ──────────────────────────
-MODEL_HAIKU = "anthropic.claude-3-5-haiku-20241022-v1:0"
-MODEL_SONNET = "anthropic.claude-sonnet-4-20250514-v1:0"
+# ── Models (standard Anthropic IDs — Portkey routes to Bedrock) ──
+MODEL_HAIKU = "claude-3-5-haiku-20241022"
+MODEL_SONNET = "claude-3-5-sonnet-20241022"
 
 # Pricing per 1 M tokens (USD)
 _PRICING: Dict[str, Dict[str, float]] = {
