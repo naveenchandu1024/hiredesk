@@ -249,27 +249,22 @@ async def halt_run(
 
 
 @router.get("/gemini-status")
-async def get_gemini_status():
-    """Return whether the Gemini API key is configured and active."""
-    import os
-    key = os.environ.get("GEMINI_API_KEY", "")
-    is_configured = bool(key) and key not in ("your_gemini_api_key_here", "", "YOUR_KEY_HERE")
-    # Try a quick ping if configured
-    model_name = "gemini-2.0-flash"
-    if is_configured:
-        try:
-            from app.ai.gemini_client import _get_key
-            is_configured = bool(_get_key())
-        except Exception:
-            is_configured = False
+async def get_ai_status():
+    """Return whether the AI gateway (Portkey → AWS Bedrock Claude) is configured."""
+    try:
+        from app.ai.portkey_client import get_ai_client, MODEL_HAIKU
+        client = get_ai_client()
+        is_configured = client.is_available
+    except Exception:
+        is_configured = False
     return {
         "configured": is_configured,
-        "model": model_name if is_configured else None,
+        "model": "Claude via Portkey (AWS Bedrock)" if is_configured else None,
         "status": "active" if is_configured else "inactive",
         "message": (
-            "Gemini AI is active — agent decisions use AI reasoning."
+            "AI is active — agent decisions use Claude via Portkey gateway."
             if is_configured
-            else "Gemini API key not set. Add GEMINI_API_KEY to backend/.env and restart to enable AI decisions."
+            else "Portkey API key not set. Add PORTKEY_API_KEY to environment to enable AI decisions."
         ),
     }
 

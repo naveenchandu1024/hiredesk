@@ -1,7 +1,6 @@
 """Central Portkey AI Gateway client for HireDesk.
 
-Routes all Claude calls through Portkey with metadata tagging,
-token tracking, cost estimation, and four switchable caching modes.
+Routes all Claude calls through the company Portkey gateway (AWS Bedrock).
 Falls back to rule-based stubs when API keys are absent.
 """
 
@@ -10,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from typing import Any, Dict, Optional
 
@@ -19,18 +19,15 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# ── Constants ──────────────────────────────────────────────────
+# ── Models (AWS Bedrock via Portkey) ──────────────────────────
+MODEL_HAIKU = "anthropic.claude-3-5-haiku-20241022-v1:0"
+MODEL_SONNET = "anthropic.claude-sonnet-4-20250514-v1:0"
 
-MODEL_HAIKU = "claude-haiku-3-5-20241022"
-MODEL_SONNET = "claude-sonnet-4-20250514"
-
-# Pricing per 1 M tokens (USD) — Anthropic list prices as of 2025-Q2
+# Pricing per 1 M tokens (USD)
 _PRICING: Dict[str, Dict[str, float]] = {
     MODEL_HAIKU:  {"input": 0.80, "output": 4.00},
     MODEL_SONNET: {"input": 3.00, "output": 15.00},
 }
-
-# ── Helpers ────────────────────────────────────────────────────
 
 
 def _env(key: str, default: str = "") -> str:
@@ -44,39 +41,51 @@ def _env_int(key: str, default: int = 0) -> int:
         return default
 
 
-# ── Client ─────────────────────────────────────────────────────
+def _extract_json(text: str) -> Optional[dict]:
+    clean = re.sub(r"```(?:json)?", "", text).strip().strip("`")
+    try:
+        return json.loads(clean)
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"\{.*\}", clean, re.DOTALL)
+    if m:
+        try:
+            return json.loads(m.group())
+        except json.JSONDecodeError:
+            pass
+    return None
 
 
 class PortkeyClient:
-    """Thread-safe, singleton-friendly wrapper around the Portkey SDK."""
+    """Wrapper around the Portkey SDK routing to AWS Bedrock Claude."""
 
     def __init__(self) -> None:
         self._portkey_key = _env("PORTKEY_API_KEY")
-        self._anthropic_key = _env("ANTHROPIC_API_KEY")
-        self._virtual_key = _env("PORTKEY_VIRTUAL_KEY")
-        self._gateway_url = _env("PORTKEY_GATEWAY_URL", "https://api.portkey.ai/v1")
+        self._base_url = _env("PORTKEY_BASE_URL", "https://portkeygateway.perficient.com/v1")
+        self._provider = _env("PORTKEY_PROVIDER", "@aws-bedrock-use2")
         self._max_tokens = _env_int("MAX_TOKENS_PER_REQUEST", 4096)
         self._client: Any | None = None
 
-        if self._portkey_key and self._portkey_key != "your_portkey_api_key_here":
+        if self._portkey_key and self._portkey_key not in ("your_portkey_api_key_here", ""):
             try:
                 from portkey_ai import Portkey
 
-                kwargs: Dict[str, Any] = {
-                    "api_key": self._portkey_key,
-                    "base_url": self._gateway_url,
-                }
-                if self._virtual_key and self._virtual_key != "your_portkey_virtual_key_here":
-                    kwargs["virtual_key"] = self._virtual_key
-
-                self._client = Portkey(**kwargs)
-                logger.info("Portkey client initialised (gateway=%s)", self._gateway_url)
+                self._client = Portkey(
+                    api_key=self._portkey_key,
+                    base_url=self._base_url,
+                    provider=self._provider,
+                )
+                logger.info("Portkey client initialised (gateway=%s, provider=%s)", self._base_url, self._provider)
             except Exception as exc:
                 logger.warning("Portkey SDK init failed, running in fallback mode: %s", exc)
         else:
             logger.info("Portkey API key not set — running in fallback (rule-based) mode")
 
-    # ── Public API ─────────────────────────────────────────────
+    @property
+    def is_available(self) -> bool:
+        return self._client is not None
+
+    # ── Core call ─────────────────────────────────────────────
 
     def call_claude(
         self,
@@ -88,10 +97,6 @@ class PortkeyClient:
         max_tokens: Optional[int] = None,
         temperature: float = 0.3,
     ) -> Dict[str, Any]:
-        """Call Claude via Portkey and return a normalised result dict.
-
-        Falls back to a stub when the SDK is unavailable.
-        """
         meta = metadata or {}
         effective_max = min(max_tokens or self._max_tokens, self._max_tokens)
 
@@ -128,6 +133,7 @@ class PortkeyClient:
 
             result = {
                 "response_text": text,
+                "parsed": _extract_json(text),
                 "input_tokens": inp,
                 "output_tokens": out,
                 "total_tokens": inp + out,
@@ -135,15 +141,12 @@ class PortkeyClient:
                 "latency_ms": latency_ms,
                 "estimated_cost": cost,
                 "cached": False,
+                "ok": True,
             }
 
             logger.info(
                 "AI call  agent=%s  model=%s  tokens=%d  latency=%dms  cost=$%.5f",
-                meta.get("agent_name", "?"),
-                model,
-                inp + out,
-                latency_ms,
-                cost,
+                meta.get("agent_name", "?"), model, inp + out, latency_ms, cost,
             )
             return result
 
@@ -152,7 +155,7 @@ class PortkeyClient:
             logger.error("Portkey call failed (%dms): %s", latency_ms, exc)
             return self._fallback(system_prompt, user_message, model, meta)
 
-    # ── Convenience shortcuts ──────────────────────────────────
+    # ── Convenience shortcuts ─────────────────────────────────
 
     def call_triage(self, ticket_text: str, case_id: str) -> Dict[str, Any]:
         system = (
@@ -164,62 +167,108 @@ class PortkeyClient:
             "confidence is a float 0-1."
         )
         return self.call_claude(
-            system,
-            ticket_text,
+            system, ticket_text,
             model=MODEL_HAIKU,
             metadata={"agent_name": "intake_triage", "case_id": case_id, "ticket_type": "triage"},
-            temperature=0.2,
-            max_tokens=512,
+            temperature=0.2, max_tokens=512,
         )
 
-    def call_reasoning(
-        self,
-        system_prompt: str,
-        context: str,
-        case_id: str,
-        agent_name: str,
-    ) -> Dict[str, Any]:
+    def call_reasoning(self, system_prompt: str, context: str, case_id: str, agent_name: str) -> Dict[str, Any]:
         return self.call_claude(
-            system_prompt,
-            context,
+            system_prompt, context,
             model=MODEL_SONNET,
             metadata={"agent_name": agent_name, "case_id": case_id, "ticket_type": "reasoning"},
-            temperature=0.4,
-            max_tokens=2048,
+            temperature=0.4, max_tokens=2048,
         )
 
-    # ── Token-saving mode ──────────────────────────────────────
+    def call_leave_decision(self, ticket: dict, balance: dict) -> Optional[dict]:
+        system = (
+            "You are an HR Leave Agent making policy-driven leave decisions.\n"
+            "Rules:\n"
+            "- Annual leave <= 3 days with sufficient balance -> auto_approve\n"
+            "- Annual leave > 3 days OR insufficient balance -> manager_approval\n"
+            "- Sick leave <= 3 consecutive days -> auto_approve\n"
+            "- Sick leave > 3 consecutive days -> manager_approval (cert required)\n"
+            "- Casual leave <= 2 days -> auto_approve\n"
+            "- Unpaid leave -> always manager_approval\n"
+            "Return ONLY valid JSON with keys: leave_type, requested_days, sufficient_balance, "
+            "recommendation (auto_approve|manager_approval|deny), summary, policy_citation"
+        )
+        user = (
+            f"Ticket: {ticket.get('title', '')} — {ticket.get('description', '')}\n"
+            f"Employee: {ticket.get('owner', 'unknown')}\n"
+            f"Current balances: Annual={balance.get('annual', 0)}d  "
+            f"Sick={balance.get('sick', 0)}d  Casual={balance.get('casual', 0)}d"
+        )
+        result = self.call_claude(system, user, model=MODEL_HAIKU, max_tokens=512,
+                                  metadata={"agent_name": "leave_agent", "case_id": ticket.get("id", "")})
+        return result.get("parsed") if result.get("ok") else None
+
+    def call_policy_answer(self, question: str, policies: dict) -> Optional[dict]:
+        policy_ctx = "\n".join(f"[{k}]: {v}" for k, v in policies.items())
+        system = (
+            "You are an HR Policy Agent. Answer questions using ONLY the provided company policies.\n"
+            "NEVER invent policies. If not covered, say so.\n"
+            "Return ONLY valid JSON with keys: answer, policy_section, compliance_status "
+            "(compliant|needs_review|non_compliant|not_found), citations (list)"
+        )
+        user = f"Company Policies:\n{policy_ctx}\n\nEmployee Question: {question}"
+        result = self.call_claude(system, user, model=MODEL_SONNET, max_tokens=1024,
+                                  metadata={"agent_name": "policy_agent"})
+        return result.get("parsed") if result.get("ok") else None
+
+    def call_hr_recommendation(self, ticket: dict, action: str, policy_note: str) -> Optional[str]:
+        system = (
+            "You are an HR Compliance Agent generating approval recommendations.\n"
+            "Be specific, cite policies, flag risks, suggest required steps.\n"
+            "Return ONLY valid JSON with keys: recommendation (APPROVE|REVIEW|ESCALATE), "
+            "reasoning (2-3 sentences), required_steps (list), risk_level (low|medium|high|critical), "
+            "policy_references (list)"
+        )
+        user = (
+            f"Action type: {action.replace('_', ' ').upper()}\n"
+            f"Ticket: {ticket.get('title', '')} — {ticket.get('description', '')[:200]}\n"
+            f"Employee: {ticket.get('owner', 'unknown')}\n"
+            f"Relevant policy: {policy_note}"
+        )
+        result = self.call_claude(system, user, model=MODEL_SONNET, max_tokens=768,
+                                  metadata={"agent_name": "hr_compliance", "case_id": ticket.get("id", "")})
+        if not result.get("ok") or not result.get("parsed"):
+            return None
+        parsed = result["parsed"]
+        steps = parsed.get("required_steps", [])
+        steps_text = " -> ".join(steps) if steps else "Standard HR review process"
+        return (
+            f"AI Analysis [{parsed.get('risk_level', 'medium').upper()} RISK]: "
+            f"{parsed.get('reasoning', '')} "
+            f"Required steps: {steps_text}. "
+            f"Recommendation: {parsed.get('recommendation', 'REVIEW')}."
+        )
+
+    # ── Token-saving mode ─────────────────────────────────────
 
     @staticmethod
     def get_token_saving_mode() -> str:
         return _env("TOKEN_SAVING_MODE", "model_routing")
 
-    # ── Cost estimation ────────────────────────────────────────
+    # ── Cost estimation ───────────────────────────────────────
 
     @staticmethod
     def estimate_cost(input_tokens: int, output_tokens: int, model: str) -> float:
         prices = _PRICING.get(model, _PRICING[MODEL_HAIKU])
         return (input_tokens * prices["input"] + output_tokens * prices["output"]) / 1_000_000
 
-    # ── Fallback ───────────────────────────────────────────────
+    # ── Fallback ──────────────────────────────────────────────
 
     @staticmethod
-    def _fallback(
-        system_prompt: str,
-        user_message: str,
-        model: str,
-        meta: Dict[str, str],
-    ) -> Dict[str, Any]:
-        logger.info(
-            "Fallback (rule-based)  agent=%s  model=%s",
-            meta.get("agent_name", "?"),
-            model,
-        )
+    def _fallback(system_prompt: str, user_message: str, model: str, meta: Dict[str, str]) -> Dict[str, Any]:
+        logger.info("Fallback (rule-based)  agent=%s  model=%s", meta.get("agent_name", "?"), model)
         return {
             "response_text": (
                 "AI service is currently unavailable. Your request has been logged "
                 "and will be processed by an HR representative."
             ),
+            "parsed": None,
             "input_tokens": 0,
             "output_tokens": 0,
             "total_tokens": 0,
@@ -227,10 +276,11 @@ class PortkeyClient:
             "latency_ms": 0,
             "estimated_cost": 0.0,
             "cached": False,
+            "ok": False,
         }
 
 
-# ── Singleton accessor ─────────────────────────────────────────
+# ── Singleton accessor ────────────────────────────────────────
 
 _singleton: Optional[PortkeyClient] = None
 

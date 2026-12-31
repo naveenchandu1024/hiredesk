@@ -40,31 +40,7 @@ def process_leave_request(ticket: Dict[str, Any]) -> Dict[str, Any]:
     combined    = f"{ticket.get('title','')} {ticket.get('description','')}".lower()
     case_id     = ticket.get("id", "unknown")
 
-    # ── 1. Try Gemini ──────────────────────────────────────────
-    try:
-        from app.ai.gemini_client import gemini_leave_decision
-        parsed = gemini_leave_decision(ticket, balance)
-        if parsed and "recommendation" in parsed:
-            leave_type    = parsed.get("leave_type", "annual")
-            requested     = int(parsed.get("requested_days", 1))
-            sufficient    = bool(parsed.get("sufficient_balance", False))
-            recommendation = parsed.get("recommendation", "manager_approval")
-            summary       = parsed.get("summary", "")
-            current       = balance.get(leave_type, 0)
-            logger.info("Gemini leave decision ticket=%s rec=%s", case_id, recommendation)
-            return {
-                "status": "success", "ticket_id": case_id,
-                "leave_type": leave_type, "requested_days": requested,
-                "current_balance": current, "sufficient_balance": sufficient,
-                "new_balance": max(0, current - requested),
-                "recommendation": recommendation, "summary": summary,
-                "policy_citation": parsed.get("policy_citation", "Leave Policy v2.1"),
-                "model": parsed.get("model", "gemini-3.5-flash"),
-            }
-    except Exception as e:
-        logger.debug("Gemini leave skipped: %s", e)
-
-    # ── 2. Try Portkey/Claude ──────────────────────────────────
+    # ── 1. Try Portkey/Claude ─────────────────────────────────
     try:
         from app.ai.portkey_client import get_ai_client, MODEL_HAIKU
         client     = get_ai_client()

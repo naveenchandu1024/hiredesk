@@ -48,25 +48,7 @@ def answer_policy_question(ticket: Dict[str, Any]) -> Dict[str, Any]:
     case_id  = ticket.get("id", "unknown")
     question = f"{ticket.get('title','')} — {ticket.get('description','')}"
 
-    # ── 1. Try Gemini ──────────────────────────────────────────
-    try:
-        from app.ai.gemini_client import gemini_policy_answer
-        parsed = gemini_policy_answer(question, COMPANY_POLICIES)
-        if parsed and "answer" in parsed and parsed.get("policy_section") != "not_found":
-            logger.info("Gemini policy answer ticket=%s section=%s",
-                        case_id, parsed.get("policy_section"))
-            return {
-                "status": "success", "ticket_id": case_id,
-                "answer": parsed["answer"],
-                "policy_section": parsed.get("policy_section", "general"),
-                "compliance_status": parsed.get("compliance_status", "compliant"),
-                "citations": parsed.get("citations", []),
-                "model": "gemini-2.0-flash",
-            }
-    except Exception as e:
-        logger.debug("Gemini policy skipped: %s", e)
-
-    # ── 2. Try Portkey/Claude ──────────────────────────────────
+    # ── 1. Try Portkey/Claude ─────────────────────────────────
     try:
         from app.ai.portkey_client import get_ai_client, MODEL_SONNET
         client     = get_ai_client()

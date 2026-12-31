@@ -127,34 +127,7 @@ def triage_ticket(ticket: dict, case_id: str, run_id: str) -> dict:
                 "duration_ms": elapsed,
             }
     except Exception as exc:
-        logger.info("AI triage not available (%s), trying Gemini", exc)
-
-    # ── Try Gemini as secondary AI ─────────────────────────────
-    try:
-        from app.ai.gemini_client import gemini_triage
-        parsed = gemini_triage(combined)
-        if parsed and "category" in parsed:
-            elapsed = int((datetime.utcnow() - start).total_seconds() * 1000)
-            result = TriageResult(
-                category=parsed.get("category", "policy"),
-                priority=parsed.get("priority", "medium"),
-                sensitivity=parsed.get("sensitivity", "medium"),
-                intent=parsed.get("intent", "general_inquiry"),
-                reasoning=parsed.get("reasoning", "Gemini classification"),
-                confidence=float(parsed.get("confidence", 0.85)),
-            )
-            return {
-                **result.model_dump(),
-                "status": "success",
-                "ticket_id": ticket.get("id"),
-                "case_id": case_id,
-                "run_id": run_id,
-                "model_used": "gemini-2.0-flash",
-                "duration_ms": elapsed,
-                "leave_days": parsed.get("leave_days"),
-            }
-    except Exception as exc2:
-        logger.info("Gemini triage not available (%s), using keyword classification", exc2)
+        logger.info("AI triage not available (%s), using keyword classification", exc)
 
     category = _classify_by_keywords(combined)
     priority = _assess_priority(combined)

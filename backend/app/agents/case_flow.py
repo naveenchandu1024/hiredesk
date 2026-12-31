@@ -322,16 +322,18 @@ def _generate_hr_recommendation(ticket: dict, action: str) -> str:
     }
     policy_note = action_policies.get(action, f"Action '{action}' requires HR review per company policy.")
 
-    # ── Try Gemini for a richer structured recommendation ─────
+    # ── Try Portkey/Claude for a richer structured recommendation ─
     try:
-        from app.ai.gemini_client import gemini_hr_recommendation
-        gemini_text = gemini_hr_recommendation(ticket, action, policy_note)
-        if gemini_text:
-            logger.info("Gemini HR recommendation generated for action=%s ticket=%s",
-                        action, ticket.get("id"))
-            return gemini_text
+        from app.ai.portkey_client import get_ai_client
+        client = get_ai_client()
+        if client.is_available:
+            ai_text = client.call_hr_recommendation(ticket, action, policy_note)
+            if ai_text:
+                logger.info("AI HR recommendation generated for action=%s ticket=%s",
+                            action, ticket.get("id"))
+                return ai_text
     except Exception as exc:
-        logger.debug("Gemini HR rec skipped: %s", exc)
+        logger.debug("AI HR rec skipped: %s", exc)
 
     # ── Rule-based fallback ────────────────────────────────────
     return (
