@@ -11,9 +11,11 @@ DATABASE_URL = os.getenv(
     "sqlite:///./hiredesk.db"
 )
 
-# Render gives postgres:// but SQLAlchemy 2.x needs postgresql://
+# Render gives postgres:// — force postgresql+psycopg2:// for SQLAlchemy 2.x
 if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+elif DATABASE_URL.startswith("postgresql://") and "+psycopg2" not in DATABASE_URL:
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 
 _connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=_connect_args)
