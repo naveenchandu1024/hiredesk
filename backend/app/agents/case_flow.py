@@ -187,6 +187,17 @@ def _policy_gate_leave(db: Session, run_id: str, ticket: dict, actor: str,
         _set_ticket_status(db, ticket_id, "RESOLVED", "leave_agent")
         _finish_run(db, run_id, "COMPLETED",
                     f"Agent auto-approved: {summary}", "agent_auto_approved")
+
+        from db.Models import Notification
+        db.add(Notification(
+            user_id=actor,
+            title=f"Leave Auto-Approved: {days_requested} day(s) {leave_type}",
+            message=f"Your {days_requested}-day {leave_type} leave request has been auto-approved by the AI agent. Reason: {summary}",
+            type="success",
+            related_ticket_id=ticket_id,
+        ))
+        db.commit()
+
         return {"decision": "RESOLVED", "run_id": run_id, "ticket_id": ticket_id,
                 "agent_decision": "auto_approve", "summary": summary}
 
@@ -219,6 +230,16 @@ def _policy_gate_leave(db: Session, run_id: str, ticket: dict, actor: str,
     _finish_run(db, run_id, "PAUSED", "Waiting for manager approval", "paused", checkpoint)
     _record_step(db, run_id, "approval_gate", "approval_gatekeeper",
                  {"action": action, "approver_id": approver_id, "agent_decision": "escalate"})
+
+    from db.Models import Notification
+    db.add(Notification(
+        user_id=actor,
+        title=f"Leave Request Sent for Approval",
+        message=f"Your {days_requested}-day {leave_type} leave request has been sent to {approver_id} for approval. Agent recommendation: {summary}",
+        type="info",
+        related_ticket_id=ticket_id,
+    ))
+    db.commit()
 
     return {"decision": "WAITING_APPROVAL", "run_id": run_id,
             "ticket_id": ticket_id, "action": action,
