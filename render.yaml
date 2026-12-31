@@ -28,7 +28,7 @@ services:
     staticPublishPath: frontend/dist
     envVars:
       - key: VITE_API_URL
-        value: https://hiredesk-api.onrender.com
+        value: https://hiredesk-api-h2nq.onrender.com
     headers:
       - path: /*
         name: Cache-Control
