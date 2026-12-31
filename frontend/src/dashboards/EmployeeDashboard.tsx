@@ -127,7 +127,7 @@ const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({ user, employeeId:
         </Card>
       </Container>
 
-      <ChatBot />
+      <ChatBot onTicketCreated={loadTickets} />
     </Box>
   )
 }

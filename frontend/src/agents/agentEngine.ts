@@ -426,7 +426,11 @@ export function detectChatIntent(message: string): { intent: string; category: s
 
 // ---- Main Chat Handler ---------------------------------------------------
 
-export async function handleChatMessage(message: string, userId: string): Promise<{ reply: string; agentUsed: string; trace: TraceStep[] }> {
+export async function handleChatMessage(
+  message: string,
+  userId: string,
+  history: Array<{ role: "user" | "assistant"; content: string }> = []
+): Promise<{ reply: string; agentUsed: string; trace: TraceStep[]; ticketId?: string }> {
   // Check for ticket ID tracking
   const ticketIdMatch = message.match(/\b(TK-[A-Z0-9]+)\b/i)
   if (ticketIdMatch) {
@@ -485,13 +489,14 @@ export async function handleChatMessage(message: string, userId: string): Promis
 
   // Try backend /chat endpoint (Claude via Portkey)
   try {
-    const chatResult = await apiFetch<{ reply: string; agent: string; category: string; decision: string; trace: any[] }>("/chat", {
+    const chatResult = await apiFetch<{ reply: string; agent: string; category: string; decision: string; trace: any[]; ticket_id?: string }>("/chat", {
       method: "POST",
-      body: JSON.stringify({ message, user_id: userId }),
+      body: JSON.stringify({ message, user_id: userId, history }),
     })
     return {
       reply: chatResult.reply,
       agentUsed: chatResult.agent || intent.category,
+      ticketId: chatResult.ticket_id,
       trace: (chatResult.trace || []).map((t: any, i: number) => ({
         agent: t.agent || `Step ${i + 1}`,
         action: t.step || "processing",

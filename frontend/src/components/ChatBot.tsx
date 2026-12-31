@@ -35,7 +35,11 @@ const USER_MANUAL = [
   { title: "Tips", content: "- Be specific in your questions for better results\n- Include dates for leave requests\n- Mention system names for access issues\n- Reference policy sections if you know them\n- Use ticket IDs for instant status lookup" },
 ]
 
-const ChatBot: React.FC = () => {
+interface ChatBotProps {
+  onTicketCreated?: () => void
+}
+
+const ChatBot: React.FC<ChatBotProps> = ({ onTicketCreated }) => {
   const [open, setOpen] = useState(false)
   const [showManual, setShowManual] = useState(false)
   const [messages, setMessages] = useState<Message[]>([
@@ -79,7 +83,12 @@ const ChatBot: React.FC = () => {
     setLoading(true)
 
     try {
-      const result = await handleChatMessage(text.trim(), getUserId())
+      // Build history from existing messages (last 10 turns)
+      const history = messages.slice(-10).map((m) => ({
+        role: m.sender === "user" ? "user" as const : "assistant" as const,
+        content: m.text,
+      }))
+      const result = await handleChatMessage(text.trim(), getUserId(), history)
       const botMsg: Message = {
         id: `b_${Date.now()}`,
         sender: "bot",
@@ -89,6 +98,10 @@ const ChatBot: React.FC = () => {
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, botMsg])
+      // If a ticket was created, notify parent to refresh ticket list
+      if (result.ticketId && onTicketCreated) {
+        onTicketCreated()
+      }
     } catch {
       setMessages((prev) => [
         ...prev,

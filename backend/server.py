@@ -141,9 +141,16 @@ async def chat_endpoint(payload: dict, background_tasks: BackgroundTasks):
 
     message = payload.get("message", "")
     user_id = payload.get("user_id", "unknown")
+    history = payload.get("history", [])  # list of {role, content}
 
     if not message.strip():
         return {"reply": "Please describe your request.", "agent": "system", "category": "general", "decision": "IN_PROGRESS", "trace": []}
+
+    # Detect if this is just a question (no ticket needed) vs an actual request
+    QUESTION_ONLY = ["what is", "what are", "how do", "how can", "tell me about",
+                     "explain", "policy for", "rules for", "do we have", "can you explain",
+                     "track", "status", "my ticket", "hi", "hello", "help"]
+    is_question = any(message.lower().strip().startswith(q) for q in QUESTION_ONLY)
 
     db = SessionLocal()
     try:
@@ -152,34 +159,39 @@ async def chat_endpoint(payload: dict, background_tasks: BackgroundTasks):
         quick = quick_triage(raw_ticket)
         category = quick.get("category", "policy")
 
-        max_id = db.query(func.count(TicketModel.id)).scalar() or 0
-        ticket_id = f"TK-{max_id + 1:06d}"
-        db_ticket = TicketModel(
-            id=ticket_id,
-            title=message[:100],
-            description=message,
-            category=category,
-            priority=quick.get("priority", "medium"),
-            status="NEW",
-            owner=user_id,
-            source_channel="chatbot",
-            due_date=datetime.utcnow() + timedelta(days=7),
-        )
-        db.add(db_ticket)
-        db.add(CaseEvent(ticket_id=ticket_id, event_type="CREATED",
-                         description=f"Ticket created via chat by {user_id}", user_id=user_id))
-        db.commit()
+        # Only create a DB ticket for actionable requests, not general questions
+        ticket_id = None
+        if not is_question:
+            max_id = db.query(func.count(TicketModel.id)).scalar() or 0
+            ticket_id = f"TK-{max_id + 1:06d}"
+            db_ticket = TicketModel(
+                id=ticket_id,
+                title=message[:100],
+                description=message,
+                category=category,
+                priority=quick.get("priority", "medium"),
+                status="NEW",
+                owner=user_id,
+                source_channel="chatbot",
+                due_date=datetime.utcnow() + timedelta(days=7),
+            )
+            db.add(db_ticket)
+            db.add(CaseEvent(ticket_id=ticket_id, event_type="CREATED",
+                             description=f"Ticket created via chat by {user_id}", user_id=user_id))
+            db.commit()
 
-        ticket_dict = {"id": ticket_id, "title": message[:100], "description": message,
-                       "category": category, "priority": quick.get("priority", "medium"), "owner": user_id}
-
-        try:
-            result = run_case(db, ticket_dict, actor=user_id)
-        except Exception as e:
-            logger.warning("Pipeline error in chat: %s", e)
-            result = {"decision": "HUMAN_TAKEOVER"}
-
-        decision = result.get("decision", "IN_PROGRESS")
+        # Run pipeline only if a ticket was created
+        result = {}
+        decision = "INFO"
+        if ticket_id:
+            ticket_dict = {"id": ticket_id, "title": message[:100], "description": message,
+                           "category": category, "priority": quick.get("priority", "medium"), "owner": user_id}
+            try:
+                result = run_case(db, ticket_dict, actor=user_id)
+            except Exception as e:
+                logger.warning("Pipeline error in chat: %s", e)
+                result = {"decision": "HUMAN_TAKEOVER"}
+            decision = result.get("decision", "IN_PROGRESS")
 
         client = get_ai_client()
         reply = None
@@ -188,34 +200,48 @@ async def chat_endpoint(payload: dict, background_tasks: BackgroundTasks):
                 agent_summary = result.get("summary") or result.get("agent_recommendation") or ""
                 system_prompt = (
                     "You are HireDesk AI, a friendly and professional HR assistant. "
-                    "Reply in 2-4 sentences. Be warm, specific, and helpful. "
-                    "Do NOT use bullet points or headers. Write as a conversational reply. "
-                    "Mention the ticket ID and what will happen next."
+                    "You remember the conversation context. Reply in 2-4 sentences. "
+                    "Be warm, specific, and helpful. Do NOT use bullet points or headers. "
+                    "Write as a conversational reply."
+                    + (" Mention the ticket ID and what will happen next." if ticket_id else "")
                 )
-                decision_ctx = {
-                    "RESOLVED": f"The request was auto-resolved. Ticket {ticket_id} is now RESOLVED.",
-                    "WAITING_APPROVAL": f"The request was sent for approval. Ticket {ticket_id} is WAITING_APPROVAL.",
-                    "HUMAN_TAKEOVER": f"The request needs human review. Ticket {ticket_id} has been assigned to HR.",
-                    "IN_PROGRESS": f"The request is being processed. Ticket {ticket_id} is IN_PROGRESS.",
-                }.get(decision, f"Ticket {ticket_id} has been created.")
-                user_ctx = f"Employee message: {message}\nCategory: {category}\nDecision: {decision_ctx}\nAgent note: {agent_summary}"
-                ai_result = client.call_claude(system_prompt, user_ctx, max_tokens=200, temperature=0.5,
-                                               metadata={"agent_name": "chat_response", "case_id": ticket_id})
+                # Build context
+                history_text = ""
+                if history:
+                    history_lines = []
+                    for h in history[-6:]:
+                        role = "Employee" if h.get("role") == "user" else "Assistant"
+                        history_lines.append(f"{role}: {h.get('content', '')}")
+                    history_text = "\n\nConversation history:\n" + "\n".join(history_lines)
+                if ticket_id:
+                    decision_ctx = {
+                        "RESOLVED": f"The request was auto-resolved. Ticket {ticket_id} is now RESOLVED.",
+                        "WAITING_APPROVAL": f"The request was sent for approval. Ticket {ticket_id} is WAITING_APPROVAL.",
+                        "HUMAN_TAKEOVER": f"The request needs human review. Ticket {ticket_id} has been assigned to HR.",
+                        "IN_PROGRESS": f"The request is being processed. Ticket {ticket_id} is IN_PROGRESS.",
+                    }.get(decision, f"Ticket {ticket_id} has been created.")
+                    user_ctx = f"Employee message: {message}\nCategory: {category}\nDecision: {decision_ctx}\nAgent note: {agent_summary}{history_text}"
+                else:
+                    user_ctx = f"Employee question: {message}\nCategory: {category}{history_text}"
+                ai_result = client.call_claude(system_prompt, user_ctx, max_tokens=250, temperature=0.5,
+                                               metadata={"agent_name": "chat_response", "case_id": ticket_id or "info"})
                 if ai_result.get("ok") and ai_result.get("response_text"):
                     reply = ai_result["response_text"].strip()
             except Exception as e:
                 logger.warning("Chat AI reply failed: %s", e)
 
         if not reply:
-            if decision == "RESOLVED":
-                reply = f"Great news! Your {category} request has been auto-approved by our AI agent. Ticket {ticket_id} is now resolved. You'll receive a notification shortly."
+            if not ticket_id:
+                reply = f"I can help with your {category} question. Please provide more details and I'll create a ticket for you if needed."
+            elif decision == "RESOLVED":
+                reply = f"Great news! Your {category} request has been auto-approved. Ticket {ticket_id} is now resolved. You'll receive a notification shortly."
             elif decision == "WAITING_APPROVAL":
                 approver = result.get("approver_id", "your manager")
-                reply = f"Your {category} request (Ticket {ticket_id}) has been sent to {approver} for approval. Our AI agent has included a recommendation. You'll be notified once a decision is made."
+                reply = f"Your {category} request (Ticket {ticket_id}) has been sent to {approver} for approval. You'll be notified once a decision is made."
             elif decision == "HUMAN_TAKEOVER":
                 reply = f"Your request (Ticket {ticket_id}) has been escalated to HR for personal attention. An HR officer will follow up with you directly."
             else:
-                reply = f"I've logged your {category} request as Ticket {ticket_id}. Our AI agents are processing it now. You can track the status in your ticket dashboard."
+                reply = f"I've logged your {category} request as Ticket {ticket_id}. You can track the status in your ticket dashboard."
 
         return {
             "reply": reply,
