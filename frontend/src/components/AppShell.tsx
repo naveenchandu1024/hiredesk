@@ -5,10 +5,10 @@ import {
   CircularProgress, Alert, Button, Card, CardContent, Grid,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   TextField, MenuItem, Select, FormControl, InputLabel, Tab, Tabs,
-  Collapse, LinearProgress, Menu, Popover, Paper, Stack,
+  Collapse, LinearProgress, Menu, Popover, Paper, Stack, useMediaQuery,
 } from "@mui/material"
 import {
-  Dashboard, Assignment, Add, EventNote, HelpOutlined,
+  Dashboard, Assignment, Add, EventNote, HelpOutlined, Menu as MenuIcon,
   CheckCircle, Cancel, Group, Payments, Security,
   SmartToy, History, Policy, Logout, ChevronRight, ExpandMore, ExpandLess,
   AutoAwesome, Pending, TrendingUp, Notifications, Refresh, ArrowForward,
@@ -775,17 +775,30 @@ function NewRequestForm({ userId, onCreated }: { userId: string; onCreated: () =
 }
 
 // ── Gemini Chat Interface ───────────────────────────────────────────────────
-function ChatInterface({ user, onCreateTicket }: { user: any; onCreateTicket: (category: string) => void }) {
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "model",
+function ChatInterface({ user, onCreateTicket, onMessageSent }: { user: any; onCreateTicket: (category: string) => void; onMessageSent?: () => void }) {
+  const chatKey = `hiredesk_chat_${user.id}`
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    try {
+      const saved = localStorage.getItem(`hiredesk_chat_${user.id}`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0)
+          return parsed.map((m: any) => ({ ...m, timestamp: new Date(m.timestamp) }))
+      }
+    } catch {}
+    return [{
+      role: "model" as const,
       text: `Hello ${user.name?.split(" ")[0] || user.id}! 👋 I'm HireDesk AI, your HR assistant.\n\nI can help you with leave requests, payroll questions, IT access, policy queries, benefits, and more.\n\nWhat do you need help with today?`,
       timestamp: new Date(),
-    }
-  ])
+    }]
+  })
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    try { localStorage.setItem(chatKey, JSON.stringify(messages.slice(-100))) } catch {}
+  }, [messages, chatKey])
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }) }, [messages])
 
@@ -796,8 +809,9 @@ function ChatInterface({ user, onCreateTicket }: { user: any; onCreateTicket: (c
     setInput("")
     setLoading(true)
     try {
-      const reply = await sendGeminiMessage(messages, input, user.name || user.id)
+      const reply = await sendGeminiMessage(messages, input, user.id)
       setMessages(m => [...m, reply])
+      onMessageSent?.()
     } finally { setLoading(false) }
   }
 
@@ -1288,6 +1302,8 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
   const [loading, setLoading] = useState(true)
   const [pendingCount, setPendingCount] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const isMobile = useMediaQuery("(max-width:768px)")
 
   const refresh = useCallback(() => setRefreshKey(k => k + 1), [])
   const goTo = (p: string) => { setPage(p); window.scrollTo(0, 0) }
@@ -1445,7 +1461,7 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
 
         <Card sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", boxShadow: "none" }}>
           <CardContent sx={{ p: 2.5 }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", mb: 2 }}>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2, flexWrap: "wrap", gap: 1 }}>
               <Typography sx={{ fontWeight: 700, fontSize: 14 }}>Recent Tickets</Typography>
               <Box sx={{ display: "flex", gap: 1 }}>
                 <IconButton size="small" onClick={refresh} sx={{ color: C.textMuted }}><Refresh sx={{ fontSize: 16 }} /></IconButton>
@@ -1531,10 +1547,10 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
 
     // ── AI CHAT ──
     if (page === "chat") return (
-      <Box sx={{ height: "calc(100vh - 120px)", display: "flex", flexDirection: "column" }}>
+      <Box sx={{ height: { xs: "calc(100vh - 160px)", sm: "calc(100vh - 120px)" }, display: "flex", flexDirection: "column" }}>
         <Typography sx={{ fontWeight: 800, fontSize: 20, color: C.text, mb: 2 }}>AI Chat Assistant</Typography>
         <Box sx={{ flex: 1, minHeight: 0 }}>
-          <ChatInterface user={{ ...user, id: userId }} onCreateTicket={cat => { goTo("new-request") }} />
+          <ChatInterface user={{ ...user, id: userId }} onCreateTicket={cat => { goTo("new-request") }} onMessageSent={refresh} />
         </Box>
       </Box>
     )
@@ -1590,7 +1606,8 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
       return (
         <Box>
           <Typography sx={{ fontWeight: 800, fontSize: 20, color: C.text, mb: 2.5 }}>Audit Log</Typography>
-          <Card sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", boxShadow: "none" }}>
+          <Card sx={{ border: `1px solid ${C.border}`, borderRadius: "12px", boxShadow: "none", overflow: "hidden" }}>
+            <Box sx={{ overflowX: "auto" }}>
             <Table size="small" aria-label="Audit log">
               <TableHead>
                 <TableRow sx={{ bgcolor: C.surfaceAlt }}>
@@ -1615,6 +1632,7 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
                 ))}
               </TableBody>
             </Table>
+            </Box>
           </Card>
         </Box>
       )
@@ -1636,15 +1654,20 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg, fontFamily: C.sans }}>
       {/* ══ SIDEBAR ══ */}
-      <Drawer variant="permanent" sx={{
-        width: SIDEBAR_W, flexShrink: 0,
-        "& .MuiDrawer-paper": {
-          width: SIDEBAR_W, boxSizing: "border-box",
-          bgcolor: C.sidebar, color: C.text,
-          borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column",
-          boxShadow: "none",
-        },
-      }}>
+      <Drawer
+        variant={isMobile ? "temporary" : "permanent"}
+        open={isMobile ? mobileOpen : true}
+        onClose={() => setMobileOpen(false)}
+        ModalProps={{ keepMounted: true }}
+        sx={{
+          width: isMobile ? 0 : SIDEBAR_W, flexShrink: 0,
+          "& .MuiDrawer-paper": {
+            width: SIDEBAR_W, boxSizing: "border-box",
+            bgcolor: C.sidebar, color: C.text,
+            borderRight: `1px solid ${C.border}`, display: "flex", flexDirection: "column",
+            boxShadow: isMobile ? "4px 0 20px rgba(0,0,0,.12)" : "none",
+          },
+        }}>
         {/* Logo */}
         <Box sx={{ px: 2.5, py: 2.5 }}>
           <Typography sx={{ fontWeight: 900, fontSize: 18, letterSpacing: "-.02em", color: C.text }}>HireDesk</Typography>
@@ -1742,12 +1765,18 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
       <Box sx={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         {/* Top bar */}
         <Box component="header" sx={{
-          px: 3, height: 60, display: "flex", alignItems: "center", gap: 2,
+          px: { xs: 1.5, sm: 3 }, height: 60, display: "flex", alignItems: "center", gap: { xs: 1, sm: 2 },
           bgcolor: C.surface, borderBottom: `1px solid ${C.border}`,
           position: "sticky", top: 0, zIndex: 100,
           boxShadow: "0 1px 4px rgba(0,0,0,.04)",
         }}>
-          <Typography sx={{ fontWeight: 700, fontSize: 16, color: C.text, letterSpacing: "-.01em" }}>
+          {isMobile && (
+            <IconButton size="small" onClick={() => setMobileOpen(true)}
+              sx={{ color: C.textMuted, "&:hover": { color: C.text, bgcolor: C.surfaceAlt } }}>
+              <MenuIcon sx={{ fontSize: 20 }} />
+            </IconButton>
+          )}
+          <Typography sx={{ fontWeight: 700, fontSize: { xs: 14, sm: 16 }, color: C.text, letterSpacing: "-.01em" }}>
             {pageTitle}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -1765,7 +1794,7 @@ export default function AppShell({ user, onLogout }: AppShellProps) {
         </Box>
 
         {/* Page content */}
-        <Box component="main" sx={{ flex: 1, overflowY: "auto", p: 3, maxWidth: 1200, width: "100%" }}>
+        <Box component="main" sx={{ flex: 1, overflowY: "auto", p: { xs: 2, sm: 3 }, maxWidth: 1200, width: "100%" }}>
           {renderPage()}
         </Box>
       </Box>

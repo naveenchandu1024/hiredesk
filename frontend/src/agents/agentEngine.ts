@@ -524,5 +524,7 @@ export async function handleChatMessage(
   }
 
   const result = await runAgentPipeline(mockTicket)
-  return { reply: result.subagentResult.response, agentUsed: result.caseResult.assignedAgent, trace: result.trace }
+  // runAgentPipeline updates mockTicket.id when it creates a backend ticket
+  const fallbackTicketId = mockTicket.id.startsWith("TK-") ? mockTicket.id : undefined
+  return { reply: result.subagentResult.response, agentUsed: result.caseResult.assignedAgent, trace: result.trace, ticketId: fallbackTicketId }
 }

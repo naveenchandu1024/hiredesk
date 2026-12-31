@@ -34,6 +34,18 @@ body {
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+img, video { max-width: 100%; height: auto; }
+
+/* Prevent table overflow from breaking layout */
+table { min-width: 0; }
+
+/* Responsive utilities */
+@media (max-width: 600px) {
+  body { font-size: 13px; }
+  ::-webkit-scrollbar { width: 3px; }
 }
 
 ::-webkit-scrollbar { width: 5px; }

@@ -1,7 +1,13 @@
 """Central Portkey AI Gateway client for HireDesk.
 
-Routes all Claude calls through the company Portkey gateway (AWS Bedrock).
-Falls back to rule-based stubs when API keys are absent.
+Requires BOTH keys in backend/.env:
+  PORTKEY_API_KEY=<company gateway key>
+  ANTHROPIC_API_KEY=sk-ant-api03-...   (from console.anthropic.com/settings/keys)
+
+Call path: App → portkeygateway.perficient.com → Anthropic API → Claude
+
+Without a valid ANTHROPIC_API_KEY the client stays offline (is_available=False).
+The pipeline will use keyword-based triage fallback but never crashes.
 """
 
 from __future__ import annotations
@@ -19,9 +25,9 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# ── Models (standard Anthropic IDs — Portkey routes to Bedrock) ──
-MODEL_HAIKU = "claude-3-5-haiku-20241022"
-MODEL_SONNET = "claude-3-5-sonnet-20241022"
+# ── Models ────────────────────────────────────────────────────────
+MODEL_HAIKU = os.getenv("MODEL_FAST", "claude-haiku-5-5")
+MODEL_SONNET = os.getenv("MODEL_SMART", "claude-sonnet-5-6")
 
 # Pricing per 1 M tokens (USD)
 _PRICING: Dict[str, Dict[str, float]] = {
@@ -57,29 +63,55 @@ def _extract_json(text: str) -> Optional[dict]:
 
 
 class PortkeyClient:
-    """Wrapper around the Portkey SDK routing to AWS Bedrock Claude."""
+    """
+    Routes Claude calls: App → company Portkey gateway → Anthropic API → Claude.
+
+    Requires both PORTKEY_API_KEY and ANTHROPIC_API_KEY (sk-ant-...) in .env.
+    Without a valid Anthropic key, is_available=False and all calls return ok=False.
+    The pipeline will still run via keyword-based triage fallback (no crash).
+    """
 
     def __init__(self) -> None:
         self._portkey_key = _env("PORTKEY_API_KEY")
+        self._anthropic_key = _env("ANTHROPIC_API_KEY")
         self._base_url = _env("PORTKEY_BASE_URL", "https://portkeygateway.perficient.com/v1")
-        self._provider = _env("PORTKEY_PROVIDER", "@aws-bedrock-use2")
         self._max_tokens = _env_int("MAX_TOKENS_PER_REQUEST", 4096)
         self._client: Any | None = None
+        self._mode = "none"
 
-        if self._portkey_key and self._portkey_key not in ("your_portkey_api_key_here", ""):
-            try:
-                from portkey_ai import Portkey
+        if not self._portkey_key or self._portkey_key in ("your_portkey_api_key_here", ""):
+            logger.warning("PORTKEY_API_KEY not set — Claude AI disabled")
+            return
 
-                self._client = Portkey(
-                    api_key=self._portkey_key,
-                    base_url=self._base_url,
-                    provider=self._provider,
+        if not self._anthropic_key or not self._anthropic_key.startswith("sk-ant-"):
+            if self._anthropic_key:
+                logger.error(
+                    "ANTHROPIC_API_KEY is wrong (got '%s...', must start with 'sk-ant-'). "
+                    "Get your key at https://console.anthropic.com/settings/keys",
+                    self._anthropic_key[:8],
                 )
-                logger.info("Portkey client initialised (gateway=%s, provider=%s)", self._base_url, self._provider)
-            except Exception as exc:
-                logger.warning("Portkey SDK init failed, running in fallback mode: %s", exc)
-        else:
-            logger.info("Portkey API key not set — running in fallback (rule-based) mode")
+            else:
+                logger.error(
+                    "ANTHROPIC_API_KEY not set in backend/.env. "
+                    "The company Portkey gateway requires it. "
+                    "Get your key at https://console.anthropic.com/settings/keys"
+                )
+            return
+
+        try:
+            from portkey_ai import Portkey
+            self._client = Portkey(
+                api_key=self._portkey_key,
+                base_url=self._base_url,
+                provider="anthropic",
+            )
+            self._mode = "company_gateway"
+            logger.info(
+                "AI ready: %s → Anthropic (fast=%s smart=%s)",
+                self._base_url, MODEL_HAIKU, MODEL_SONNET,
+            )
+        except Exception as exc:
+            logger.warning("Portkey SDK init failed: %s", exc)
 
     @property
     def is_available(self) -> bool:
@@ -106,9 +138,13 @@ class PortkeyClient:
         start = time.perf_counter()
         try:
             extra_headers: Dict[str, str] = {}
+            # Portkey observability metadata
             for tag_key in ("ticket_type", "agent_name", "case_id", "run_id"):
                 if tag_key in meta:
                     extra_headers[f"x-portkey-metadata-{tag_key}"] = str(meta[tag_key])
+            # Only pass Anthropic key when routing via company gateway
+            if self._mode == "company_gateway" and self._anthropic_key:
+                extra_headers["x-api-key"] = self._anthropic_key
 
             response = self._client.chat.completions.create(
                 model=model,
@@ -118,7 +154,7 @@ class PortkeyClient:
                 ],
                 max_tokens=effective_max,
                 temperature=temperature,
-                extra_headers=extra_headers if extra_headers else None,
+                extra_headers=extra_headers,
             )
 
             latency_ms = int((time.perf_counter() - start) * 1000)
@@ -293,17 +329,19 @@ class PortkeyClient:
 
     @staticmethod
     def _fallback(system_prompt: str, user_message: str, model: str, meta: Dict[str, str]) -> Dict[str, Any]:
-        logger.info("Fallback (rule-based)  agent=%s  model=%s", meta.get("agent_name", "?"), model)
+        logger.warning(
+            "AI call FAILED — agent=%s model=%s. "
+            "Check: (1) PORTKEY_API_KEY is correct, (2) model '%s' is allowed in your Portkey portal, "
+            "(3) add ANTHROPIC_API_KEY=sk-ant-... for guaranteed access.",
+            meta.get("agent_name", "?"), model, model,
+        )
         return {
-            "response_text": (
-                "AI service is currently unavailable. Your request has been logged "
-                "and will be processed by an HR representative."
-            ),
+            "response_text": "",
             "parsed": None,
             "input_tokens": 0,
             "output_tokens": 0,
             "total_tokens": 0,
-            "model_used": "fallback-rule-based",
+            "model_used": "fallback",
             "latency_ms": 0,
             "estimated_cost": 0.0,
             "cached": False,

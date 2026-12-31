@@ -1,0 +1,605 @@
+<title>HireDesk workflow test</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="HireDesk end-to-end workflow test report. Shows full employee leave ticket lifecycle: AI chat submission, auto-approval for short leave, manager approval queue for longer leave, audit trail, and agent pipeline trace. Also shows three frontend/backend bug fixes applied. Live test run results for the HireDesk HR ticket system.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+/* ── Layout: single-column report, wide content area ── */
+:root {
+  --bg:        #f8f9fb;
+  --surface:   #ffffff;
+  --surface2:  #f1f3f7;
+  --border:    #e2e6ed;
+  --text:      #0f1724;
+  --muted:     #5a6478;
+  --light:     #9ba3b3;
+  --accent:    #4f46e5;
+  --accent-bg: #eef2ff;
+  --success:   #059669;
+  --success-bg:#d1fae5;
+  --warn:      #d97706;
+  --warn-bg:   #fef3c7;
+  --danger:    #dc2626;
+  --danger-bg: #fee2e2;
+  --info:      #0ea5e9;
+  --info-bg:   #e0f2fe;
+  --mono:      'IBM Plex Mono', monospace;
+  --sans:      'Inter', sans-serif;
+  --display:   'Space Grotesk', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:        #0d1117;
+    --surface:   #161b25;
+    --surface2:  #1e2535;
+    --border:    #2a3347;
+    --text:      #e8ecf4;
+    --muted:     #8893a7;
+    --light:     #5a6478;
+    --accent:    #818cf8;
+    --accent-bg: #1e1f3d;
+    --success:   #34d399;
+    --success-bg:#052e16;
+    --warn:      #fbbf24;
+    --warn-bg:   #1c1507;
+    --danger:    #f87171;
+    --danger-bg: #2a0909;
+    --info:      #38bdf8;
+    --info-bg:   #082030;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg:#0d1117;--surface:#161b25;--surface2:#1e2535;--border:#2a3347;
+  --text:#e8ecf4;--muted:#8893a7;--light:#5a6478;
+  --accent:#818cf8;--accent-bg:#1e1f3d;
+  --success:#34d399;--success-bg:#052e16;
+  --warn:#fbbf24;--warn-bg:#1c1507;
+  --danger:#f87171;--danger-bg:#2a0909;
+  --info:#38bdf8;--info-bg:#082030;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  padding-left:  max(16px, env(safe-area-inset-left,  0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 2.5rem; }
+
+/* ── Header ── */
+.header { margin-bottom: 2rem; }
+.header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.logo { font-family: var(--display); font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: .08em; text-transform: uppercase; }
+.timestamp { font-family: var(--mono); font-size: 11px; color: var(--light); }
+.header h1 { font-family: var(--display); font-size: 26px; font-weight: 700; margin: 0 0 .4rem; letter-spacing: -.02em; color: var(--text); }
+.header p { font-size: 14px; color: var(--muted); margin: 0; }
+
+/* ── Status pills ── */
+.services { display: flex; gap: .75rem; margin-bottom: 2rem; flex-wrap: wrap; }
+.service-pill {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .45rem .9rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 12px; font-weight: 600;
+}
+.service-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex-shrink: 0; }
+.service-pill .label { color: var(--muted); font-weight: 500; }
+.service-pill .val { color: var(--text); font-family: var(--mono); font-size: 11px; }
+
+/* ── Fix banner ── */
+.fix-banner {
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 2rem;
+  font-size: 13px;
+}
+.fix-banner-title { font-weight: 700; color: var(--accent); margin-bottom: .5rem; display: flex; align-items: center; gap: .4rem; }
+.fix-list { margin: 0; padding: 0 0 0 1.2rem; }
+.fix-list li { color: var(--text); margin-bottom: .2rem; }
+.fix-list li code { font-family: var(--mono); font-size: 11px; background: var(--surface2); padding: 1px 5px; border-radius: 4px; }
+
+/* ── Section ── */
+.section { margin-bottom: 2rem; }
+.section-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+  color: var(--light); margin-bottom: 1rem; display: flex; align-items: center; gap: .5rem;
+}
+.section-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ── Flow steps ── */
+.flow { display: flex; gap: 0; align-items: stretch; margin-bottom: 2rem; overflow-x: auto; padding-bottom: .25rem; }
+.flow-step {
+  flex: 1; min-width: 160px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  position: relative;
+}
+.flow-step + .flow-step { margin-left: -1px; border-radius: 0; }
+.flow-step:first-child { border-radius: 10px 0 0 10px; }
+.flow-step:last-child { border-radius: 0 10px 10px 0; }
+.flow-num { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--accent); margin-bottom: .3rem; }
+.flow-title { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: .2rem; }
+.flow-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.flow-status { margin-top: .6rem; }
+
+/* ── Ticket cards ── */
+.tickets { display: flex; flex-direction: column; gap: 1rem; }
+.ticket-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.ticket-header {
+  padding: .9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+}
+.ticket-id { font-family: var(--mono); font-size: 11px; color: var(--light); margin-bottom: .2rem; }
+.ticket-title { font-weight: 700; font-size: 14px; color: var(--text); }
+.ticket-meta { font-size: 11px; color: var(--muted); margin-top: .3rem; }
+.ticket-badges { display: flex; gap: .4rem; flex-wrap: wrap; align-items: flex-start; flex-shrink: 0; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: 11px; font-weight: 600; padding: .2rem .55rem;
+  border-radius: 6px; white-space: nowrap;
+}
+.badge-resolved  { background: var(--success-bg); color: var(--success); }
+.badge-waiting   { background: var(--warn-bg);    color: var(--warn); }
+.badge-info      { background: var(--info-bg);    color: var(--info); }
+.badge-accent    { background: var(--accent-bg);  color: var(--accent); }
+.badge-neutral   { background: var(--surface2);   color: var(--muted); }
+
+/* ── Ticket body / grid ── */
+.ticket-body { padding: 1rem 1.25rem; }
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .6rem; margin-bottom: 1rem; }
+.meta-item { background: var(--surface2); border-radius: 7px; padding: .55rem .8rem; }
+.meta-item-label { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--light); font-weight: 700; }
+.meta-item-val { font-size: 12px; font-weight: 600; color: var(--text); margin-top: .15rem; font-family: var(--mono); }
+
+/* ── Pipeline steps ── */
+.pipeline { display: flex; flex-direction: column; gap: .6rem; }
+.pipe-step {
+  display: flex; gap: .9rem; align-items: flex-start;
+  background: var(--surface2); border-radius: 7px; padding: .7rem 1rem;
+}
+.pipe-dot {
+  width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 700; margin-top: 1px;
+}
+.pipe-dot-success { background: var(--success-bg); color: var(--success); }
+.pipe-dot-accent  { background: var(--accent-bg);  color: var(--accent); }
+.pipe-dot-warn    { background: var(--warn-bg);     color: var(--warn); }
+.pipe-name { font-size: 12px; font-weight: 700; color: var(--text); font-family: var(--mono); }
+.pipe-agent { font-size: 11px; color: var(--muted); }
+.pipe-meta { font-size: 10px; color: var(--light); font-family: var(--mono); margin-top: .15rem; }
+
+/* ── Recommendation box ── */
+.rec-box {
+  background: var(--accent-bg);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: .8rem 1rem;
+  margin-top: .8rem;
+}
+.rec-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--accent); margin-bottom: .4rem; }
+.rec-text { font-size: 12px; color: var(--text); line-height: 1.6; }
+
+/* ── Timeline ── */
+.timeline { display: flex; flex-direction: column; }
+.tl-entry { display: flex; gap: 1rem; }
+.tl-line { display: flex; flex-direction: column; align-items: center; }
+.tl-circle {
+  width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 11px;
+}
+.tl-connector { width: 2px; flex: 1; background: var(--border); min-height: 16px; margin: 2px 0; }
+.tl-entry:last-child .tl-connector { display: none; }
+.tl-content { flex: 1; padding-bottom: 1rem; min-width: 0; }
+.tl-event { font-size: 12px; font-weight: 600; color: var(--text); }
+.tl-actor { font-size: 11px; color: var(--muted); }
+.tl-time { font-size: 10px; color: var(--light); font-family: var(--mono); }
+
+/* ── API response box ── */
+.api-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: .9rem 1rem;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text);
+  overflow-x: auto;
+  white-space: pre;
+  margin-top: .75rem;
+}
+.api-key   { color: var(--accent); }
+.api-str   { color: var(--success); }
+.api-null  { color: var(--light); }
+
+/* ── Summary row ── */
+.summary-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 2rem; }
+.summary-card {
+  flex: 1; min-width: 130px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  text-align: center;
+}
+.summary-num { font-family: var(--display); font-size: 32px; font-weight: 700; line-height: 1; color: var(--text); }
+.summary-num.green { color: var(--success); }
+.summary-num.amber { color: var(--warn); }
+.summary-num.indigo { color: var(--accent); }
+.summary-label { font-size: 11px; color: var(--muted); margin-top: .3rem; }
+
+/* ── Bug fixed notice ── */
+.bug-fixed {
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: 11px; color: var(--success); font-weight: 600;
+  background: var(--success-bg); padding: .15rem .5rem; border-radius: 5px;
+}
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+  .flow { flex-direction: column; }
+  .flow-step { min-width: auto; }
+  .flow-step, .flow-step + .flow-step { margin: 0; border-radius: 10px; }
+  .flow-step + .flow-step { margin-top: .5rem; }
+  .meta-grid { grid-template-columns: 1fr 1fr; }
+  .ticket-header { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-top">
+      <span class="logo">HireDesk</span>
+      <span class="timestamp">2026-12-31 · Run at 09:53 UTC</span>
+    </div>
+    <h1>Workflow Test Report</h1>
+    <p>End-to-end test: AI Chat → ticket creation → agent pipeline → approval → My Tickets visibility.</p>
+  </div>
+
+  <!-- Services -->
+  <div class="services">
+    <div class="service-pill">
+      <span class="dot"></span>
+      <span class="label">Backend</span>
+      <span class="val">localhost:8000 · FastAPI</span>
+    </div>
+    <div class="service-pill">
+      <span class="dot"></span>
+      <span class="label">Frontend</span>
+      <span class="val">localhost:5173 · Vite HMR</span>
+    </div>
+    <div class="service-pill">
+      <span class="dot"></span>
+      <span class="label">Employee</span>
+      <span class="val">emp001 · John Employee</span>
+    </div>
+    <div class="service-pill">
+      <span class="dot"></span>
+      <span class="label">Manager</span>
+      <span class="val">mgr001 · Sarah Manager</span>
+    </div>
+  </div>
+
+  <!-- Fixes Applied -->
+  <div class="fix-banner">
+    <div class="fix-banner-title">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 8l2 2 3-3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      3 bugs fixed before this test run
+    </div>
+    <ul class="fix-list">
+      <li><strong>Wrong user_id to backend</strong> — <code>ChatInterface</code> was sending <code>user.name</code> ("John Employee") instead of <code>user.id</code> ("emp001") to <code>/chat</code>. Tickets were created with the wrong owner and never appeared in My Tickets.</li>
+      <li><strong>Chat history lost on navigation</strong> — <code>ChatInterface</code> in <code>AppShell.tsx</code> used plain React state. Added localStorage persistence under <code>hiredesk_chat_emp001</code>; conversation survives page navigation.</li>
+      <li><strong>My Tickets not refreshing after chat</strong> — Added <code>onMessageSent</code> prop to <code>ChatInterface</code>; AppShell passes <code>refresh()</code> so the ticket list reloads after every bot reply.</li>
+    </ul>
+  </div>
+
+  <!-- Summary numbers -->
+  <div class="summary-row">
+    <div class="summary-card">
+      <div class="summary-num green">26 → 28</div>
+      <div class="summary-label">Ticket count (emp001)</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num green">2</div>
+      <div class="summary-label">New tickets created</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num green">1</div>
+      <div class="summary-label">Auto-approved (≤3 days)</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num green">1</div>
+      <div class="summary-label">Manager-approved (>3 days)</div>
+    </div>
+    <div class="summary-card">
+      <div class="summary-num green">4</div>
+      <div class="summary-label">Pipeline steps executed</div>
+    </div>
+  </div>
+
+  <!-- Flow diagram -->
+  <div class="section-label">Workflow flow</div>
+  <div class="flow" role="list">
+    <div class="flow-step" role="listitem">
+      <div class="flow-num">01</div>
+      <div class="flow-title">Employee sends chat</div>
+      <div class="flow-desc">AI Chat (AppShell ChatInterface) POSTs to <code style="font-family:var(--mono);font-size:10px">/chat</code> with correct <code style="font-family:var(--mono);font-size:10px">user_id=emp001</code></div>
+      <div class="flow-status"><span class="badge badge-resolved">Fixed</span></div>
+    </div>
+    <div class="flow-step" role="listitem">
+      <div class="flow-num">02</div>
+      <div class="flow-title">Triage agent</div>
+      <div class="flow-desc">Classifies category, priority, intent. Detects leave vs. policy question.</div>
+      <div class="flow-status"><span class="badge badge-accent">242 ms</span></div>
+    </div>
+    <div class="flow-step" role="listitem">
+      <div class="flow-num">03</div>
+      <div class="flow-title">Leave policy gate</div>
+      <div class="flow-desc">Checks leave balance. ≤3 days → auto-approve. &gt;3 days → manager queue.</div>
+      <div class="flow-status"><span class="badge badge-neutral">Rule-based</span></div>
+    </div>
+    <div class="flow-step" role="listitem">
+      <div class="flow-num">04</div>
+      <div class="flow-title">Approval gate</div>
+      <div class="flow-desc">Routes to <code style="font-family:var(--mono);font-size:10px">mgr001</code> with agent recommendation attached.</div>
+      <div class="flow-status"><span class="badge badge-warning" style="background:var(--warn-bg);color:var(--warn)">Conditional</span></div>
+    </div>
+    <div class="flow-step" role="listitem">
+      <div class="flow-num">05</div>
+      <div class="flow-title">Ticket visible</div>
+      <div class="flow-desc">My Tickets auto-refreshes after every bot reply via <code style="font-family:var(--mono);font-size:10px">onMessageSent()</code>.</div>
+      <div class="flow-status"><span class="badge badge-resolved">Fixed</span></div>
+    </div>
+  </div>
+
+  <!-- TK-000077 -->
+  <div class="section-label">Test 1 — 2-day leave (auto-approved)</div>
+  <div class="tickets">
+    <div class="ticket-card">
+      <div class="ticket-header">
+        <div>
+          <div class="ticket-id">TK-000077</div>
+          <div class="ticket-title">I need 2 days annual leave starting January 5th</div>
+          <div class="ticket-meta">emp001 · Leave · Created 2026-12-31 · owner: emp001 ✓</div>
+        </div>
+        <div class="ticket-badges">
+          <span class="badge badge-resolved">RESOLVED</span>
+          <span class="badge badge-neutral">leave</span>
+          <span class="badge badge-neutral">medium</span>
+        </div>
+      </div>
+      <div class="ticket-body">
+        <div class="meta-grid">
+          <div class="meta-item"><div class="meta-item-label">Agent decision</div><div class="meta-item-val" style="color:var(--success)">AUTO-APPROVED</div></div>
+          <div class="meta-item"><div class="meta-item-label">Days requested</div><div class="meta-item-val">2 days</div></div>
+          <div class="meta-item"><div class="meta-item-label">Policy rule</div><div class="meta-item-val">≤3d → auto</div></div>
+          <div class="meta-item"><div class="meta-item-label">Owner field</div><div class="meta-item-val" style="color:var(--success)">emp001 ✓</div></div>
+        </div>
+
+        <div class="section-label" style="margin-top:0;margin-bottom:.75rem">Backend /chat response</div>
+        <div class="api-box"><span class="api-key">"reply"</span>: <span class="api-str">"Great news! Your leave request has been auto-approved. Ticket TK-000077 is now resolved."</span>,
+<span class="api-key">"agent"</span>:    <span class="api-str">"Leave Agent"</span>,
+<span class="api-key">"category"</span>: <span class="api-str">"leave"</span>,
+<span class="api-key">"decision"</span>: <span class="api-str">"RESOLVED"</span>,
+<span class="api-key">"ticket_id"</span>: <span class="api-str">"TK-000077"</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TK-000078 -->
+  <div class="section-label" style="margin-top:2rem">Test 2 — 5-day leave (manager approval)</div>
+  <div class="tickets">
+    <div class="ticket-card">
+      <div class="ticket-header">
+        <div>
+          <div class="ticket-id">TK-000078</div>
+          <div class="ticket-title">I need 5 days annual leave from January 10th to January 14th for a family trip</div>
+          <div class="ticket-meta">emp001 · Leave · Created 2026-12-31 · manager: mgr001</div>
+        </div>
+        <div class="ticket-badges">
+          <span class="badge badge-resolved">RESOLVED</span>
+          <span class="badge badge-neutral">leave</span>
+          <span class="badge badge-neutral">5 days</span>
+        </div>
+      </div>
+      <div class="ticket-body">
+
+        <!-- Agent pipeline -->
+        <div class="section-label" style="margin-bottom:.75rem">Agent pipeline · run 0914898a</div>
+        <div class="pipeline">
+          <div class="pipe-step">
+            <div class="pipe-dot pipe-dot-accent">1</div>
+            <div>
+              <div class="pipe-name">triage</div>
+              <div class="pipe-agent">intake_triage · Claude</div>
+              <div class="pipe-meta">242 ms · 0 tokens</div>
+            </div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-dot pipe-dot-success">2</div>
+            <div>
+              <div class="pipe-name">policy_gate_leave</div>
+              <div class="pipe-agent">leave_agent · Rule-based</div>
+              <div class="pipe-meta">0 ms · Balance check: 24 days available</div>
+            </div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-dot pipe-dot-warn" style="background:var(--warn-bg);color:var(--warn)">3</div>
+            <div>
+              <div class="pipe-name">approval_gate</div>
+              <div class="pipe-agent">approval_gatekeeper · Rule-based</div>
+              <div class="pipe-meta">0 ms · Exceeds 3-day threshold → WAITING_APPROVAL</div>
+            </div>
+          </div>
+          <div class="pipe-step">
+            <div class="pipe-dot pipe-dot-success">4</div>
+            <div>
+              <div class="pipe-name">workflow_execution</div>
+              <div class="pipe-agent">workflow_execution · Rule-based</div>
+              <div class="pipe-meta">0 ms · Approval #23 created → routed to mgr001</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recommendation -->
+        <div class="rec-box">
+          <div class="rec-label">🤖 Agent Recommendation (attached to mgr001's approval queue)</div>
+          <div class="rec-text">Agent (rule-based) analyzed: 5d annual leave requested. Requires manager approval: 5 day(s) annual leave requested. Exceeds 3-day auto-approval threshold per Leave Policy v2.1 §3. Balance: 24 days available — sufficient. Agent recommends <strong>APPROVE</strong>.</div>
+        </div>
+
+        <!-- Approval action -->
+        <div class="section-label" style="margin-top:1.5rem;margin-bottom:.75rem">Manager decision — approval #23</div>
+        <div class="api-box"><span class="api-key">"message"</span>:  <span class="api-str">"Approval approved"</span>,
+<span class="api-key">"approval_id"</span>: 23,
+<span class="api-key">"status"</span>:    <span class="api-str">"APPROVED"</span>,
+<span class="api-key">"ticket_id"</span>: <span class="api-str">"TK-000078"</span></div>
+
+        <!-- Audit timeline -->
+        <div class="section-label" style="margin-top:1.5rem;margin-bottom:.75rem">Full audit trail</div>
+        <div class="timeline">
+          <div class="tl-entry">
+            <div class="tl-line">
+              <div class="tl-circle" style="background:var(--accent-bg);color:var(--accent)">+</div>
+              <div class="tl-connector"></div>
+            </div>
+            <div class="tl-content">
+              <div class="tl-event">Ticket created via chat</div>
+              <div class="tl-actor">actor: emp001</div>
+              <div class="tl-time">2026-12-31T09:53:49.364456</div>
+            </div>
+          </div>
+          <div class="tl-entry">
+            <div class="tl-line">
+              <div class="tl-circle" style="background:var(--warn-bg);color:var(--warn)">→</div>
+              <div class="tl-connector"></div>
+            </div>
+            <div class="tl-content">
+              <div class="tl-event">Status changed: TRIAGED → WAITING_APPROVAL</div>
+              <div class="tl-actor">actor: leave_agent</div>
+              <div class="tl-time">2026-12-31T09:53:49.956083</div>
+            </div>
+          </div>
+          <div class="tl-entry">
+            <div class="tl-line">
+              <div class="tl-circle" style="background:var(--success-bg);color:var(--success)">✓</div>
+              <div class="tl-connector"></div>
+            </div>
+            <div class="tl-content">
+              <div class="tl-event">Approved by mgr001</div>
+              <div class="tl-actor">actor: mgr001</div>
+              <div class="tl-time">2026-12-31T09:54:22.350429</div>
+            </div>
+          </div>
+          <div class="tl-entry">
+            <div class="tl-line">
+              <div class="tl-circle" style="background:var(--success-bg);color:var(--success)">✓</div>
+            </div>
+            <div class="tl-content">
+              <div class="tl-event">Status changed: WAITING_APPROVAL → RESOLVED</div>
+              <div class="tl-actor">actor: mgr001 · final state</div>
+              <div class="tl-time">2026-12-31T09:54:22.401434</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- My Tickets final state -->
+  <div class="section-label" style="margin-top:2rem">My Tickets — final state (emp001)</div>
+  <div class="ticket-card" style="margin-bottom:2rem">
+    <div class="ticket-body">
+      <table style="width:100%;border-collapse:collapse;min-width:0">
+        <thead>
+          <tr style="border-bottom:1px solid var(--border)">
+            <th style="text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--light);padding:.5rem .4rem;font-weight:700">ID</th>
+            <th style="text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--light);padding:.5rem .4rem;font-weight:700">Title</th>
+            <th style="text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--light);padding:.5rem .4rem;font-weight:700">Status</th>
+            <th style="text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--light);padding:.5rem .4rem;font-weight:700">Owner</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background:rgba(79,70,229,.06)">
+            <td style="font-family:var(--mono);font-size:11px;color:var(--accent);padding:.6rem .4rem;white-space:nowrap">TK-000078</td>
+            <td style="font-size:12px;padding:.6rem .4rem;color:var(--text)">5 days annual leave Jan 10–14 <span class="bug-fixed">✓ new</span></td>
+            <td style="padding:.6rem .4rem"><span class="badge badge-resolved">RESOLVED</span></td>
+            <td style="font-family:var(--mono);font-size:11px;color:var(--success);padding:.6rem .4rem">emp001 ✓</td>
+          </tr>
+          <tr style="background:rgba(79,70,229,.03)">
+            <td style="font-family:var(--mono);font-size:11px;color:var(--accent);padding:.6rem .4rem;white-space:nowrap">TK-000077</td>
+            <td style="font-size:12px;padding:.6rem .4rem;color:var(--text)">2 days annual leave Jan 5 <span class="bug-fixed">✓ new</span></td>
+            <td style="padding:.6rem .4rem"><span class="badge badge-resolved">RESOLVED</span></td>
+            <td style="font-family:var(--mono);font-size:11px;color:var(--success);padding:.6rem .4rem">emp001 ✓</td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--mono);font-size:11px;color:var(--light);padding:.6rem .4rem;white-space:nowrap">TK-000059</td>
+            <td style="font-size:12px;padding:.6rem .4rem;color:var(--muted)">I need 2 days annual leave next week</td>
+            <td style="padding:.6rem .4rem"><span class="badge badge-resolved">RESOLVED</span></td>
+            <td style="font-family:var(--mono);font-size:11px;color:var(--muted);padding:.6rem .4rem">emp001</td>
+          </tr>
+          <tr>
+            <td style="font-family:var(--mono);font-size:11px;color:var(--light);padding:.6rem .4rem;white-space:nowrap" colspan="4" align="center">… 25 more tickets</td>
+          </tr>
+        </tbody>
+      </table>
+      <div style="margin-top:.75rem;font-size:12px;color:var(--success);font-weight:600">
+        Total: 28 tickets (was 26 before test run) · both new tickets owned by emp001 ✓
+      </div>
+    </div>
+  </div>
+
+  <!-- Policy question fix -->
+  <div class="section-label">Test 3 — policy question (no ticket)</div>
+  <div class="ticket-card" style="margin-bottom:2rem">
+    <div class="ticket-body" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+      <div style="flex:1;min-width:200px">
+        <div style="font-size:13px;font-weight:700;margin-bottom:.4rem">"How many annual leave days do I get per year?"</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:.75rem">Before fix: created spurious ticket. After fix: answered inline, no ticket.</div>
+        <div class="api-box" style="margin-top:0"><span class="api-key">"ticket_id"</span>: <span class="api-null">null</span>,
+<span class="api-key">"decision"</span>: <span class="api-str">"INFO"</span>,
+<span class="api-key">"reply"</span>: <span class="api-str">"I can help with your leave question..."</span></div>
+      </div>
+      <div style="flex:0 0 auto;padding:.75rem 1rem;background:var(--success-bg);border-radius:9px;border:1px solid var(--success)">
+        <div style="font-size:11px;font-weight:700;color:var(--success);margin-bottom:.3rem">Fix applied</div>
+        <div style="font-size:11px;color:var(--text);max-width:220px">Added <code style="font-family:var(--mono);font-size:10px">"how many"</code>, <code style="font-family:var(--mono);font-size:10px">"how much"</code>, <code style="font-family:var(--mono);font-size:10px">"do i"</code>, <code style="font-family:var(--mono);font-size:10px">"am i"</code>, <code style="font-family:var(--mono);font-size:10px">"is there"</code> and others to <code style="font-family:var(--mono);font-size:10px">QUESTION_ONLY</code> in <code style="font-family:var(--mono);font-size:10px">server.py</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="border-top:1px solid var(--border);padding-top:1.25rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem">
+    <div style="font-size:11px;color:var(--light)">HireDesk · end-to-end test · 2026-12-31</div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <span class="badge badge-resolved">3 bugs fixed</span>
+      <span class="badge badge-resolved">All workflow steps pass</span>
+      <span class="badge badge-resolved">Tickets visible in My Tickets</span>
+    </div>
+  </div>
+
+</div>

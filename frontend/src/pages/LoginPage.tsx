@@ -2,7 +2,7 @@ import React, { useState } from "react"
 import {
   Box, Button, Card, CardContent, TextField, Alert,
   CircularProgress, Grid, Typography, Paper, Chip, Divider,
-  IconButton,
+  IconButton, useMediaQuery,
 } from "@mui/material"
 import {
   LoginOutlined, Person, Security, SmartToy, Home, Info, MenuBook,
@@ -50,6 +50,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   // Forgot
   const [forgotInput, setForgotInput] = useState("")
   const [tempPassword, setTempPassword] = useState("")
+  const isMobile = useMediaQuery("(max-width:768px)")
 
   const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000"
 
@@ -635,7 +636,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       {/* Top Bar */}
       <Box sx={{
         bgcolor: BG, borderBottom: `1px solid ${LINE}`,
-        px: 3, height: 30, display: "flex", alignItems: "center", justifyContent: "space-between",
+        px: { xs: 2, sm: 3 }, height: 30, display: "flex", alignItems: "center", justifyContent: "space-between",
         position: "sticky", top: 0, zIndex: 110,
       }}>
         <Typography sx={{ fontFamily: M, fontSize: 11, color: DIM }}>
@@ -648,14 +649,15 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       <Box sx={{
         bgcolor: "rgba(239,236,230,.86)", backdropFilter: "blur(8px)",
         borderBottom: `1px solid ${LINE}`,
-        display: "grid", gridTemplateColumns: "17% 1fr auto 17%",
+        display: "flex", alignItems: "center", justifyContent: "space-between",
         height: 52, position: "sticky", top: 30, zIndex: 100,
+        px: { xs: 2, sm: 3 },
       }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, pl: 3, borderRight: `1px solid ${LINE}` }}>
-          <SmartToy sx={{ fontSize: 24, color: TXT }} />
-          <Typography sx={{ fontFamily: S, fontSize: 17, letterSpacing: "-.01em", fontWeight: 500, color: TXT }}>HIREDESK</Typography>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <SmartToy sx={{ fontSize: 20, color: TXT }} />
+          <Typography sx={{ fontFamily: S, fontSize: { xs: 14, sm: 17 }, letterSpacing: "-.01em", fontWeight: 500, color: TXT }}>HIREDESK</Typography>
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-around", px: 2 }}>
+        <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center", gap: { sm: 2, md: 4 } }}>
           {navItems.map((item) => (
             <Typography key={item.key} onClick={() => setActiveTab(item.key)}
               sx={{
@@ -669,26 +671,38 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             </Typography>
           ))}
         </Box>
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "center", borderLeft: `1px solid ${LINE}`, borderRight: `1px solid ${LINE}`, px: 2 }} />
-        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", pr: 3 }}>
-          <Box onClick={() => { const el = document.getElementById("signin-card"); el?.scrollIntoView({ behavior: "smooth" }) }}
-            sx={{
-              position: "relative", display: "inline-flex", alignItems: "center", gap: 1,
-              height: 30, px: 1.5, cursor: "pointer",
-              fontFamily: M, fontSize: 10.5, letterSpacing: ".05em", textTransform: "uppercase", color: TXT,
-              border: `1px solid rgba(20,20,20,.55)`, borderRadius: "3px",
-              "&::before": {
-                content: '""', position: "absolute", inset: -1, borderRadius: "3px", padding: "1px",
-                background: RAINBOW,
-                WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
-                WebkitMaskComposite: "xor", maskComposite: "exclude",
-                opacity: .95, pointerEvents: "none",
-              },
-            }}>
-            <Box sx={{ letterSpacing: "-1px", fontSize: 13, lineHeight: 0, transform: "translateY(-1px)" }}>··</Box>
-            LAUNCH HIREDESK
-          </Box>
+        <Box onClick={() => { const el = document.getElementById("signin-card"); el?.scrollIntoView({ behavior: "smooth" }) }}
+          sx={{
+            position: "relative", display: "inline-flex", alignItems: "center", gap: 1,
+            height: 30, px: { xs: 1, sm: 1.5 }, cursor: "pointer",
+            fontFamily: M, fontSize: { xs: 9, sm: 10.5 }, letterSpacing: ".05em", textTransform: "uppercase", color: TXT,
+            border: `1px solid rgba(20,20,20,.55)`, borderRadius: "3px",
+            "&::before": {
+              content: '""', position: "absolute", inset: -1, borderRadius: "3px", padding: "1px",
+              background: RAINBOW,
+              WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
+              WebkitMaskComposite: "xor", maskComposite: "exclude",
+              opacity: .95, pointerEvents: "none",
+            },
+          }}>
+          <Box sx={{ letterSpacing: "-1px", fontSize: 13, lineHeight: 0, transform: "translateY(-1px)" }}>··</Box>
+          {isMobile ? "LAUNCH" : "LAUNCH HIREDESK"}
         </Box>
+      </Box>
+
+      {/* Mobile nav tabs (shown only on xs, hidden on sm+) */}
+      <Box sx={{ display: { xs: "flex", sm: "none" }, borderBottom: `1px solid ${LINE}`, bgcolor: BG, overflowX: "auto", "&::-webkit-scrollbar": { display: "none" } }}>
+        {navItems.map((item) => (
+          <Box key={item.key} onClick={() => setActiveTab(item.key)}
+            sx={{
+              px: 2.5, py: 1.2, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0,
+              fontFamily: M, fontSize: 10, letterSpacing: ".04em", textTransform: "uppercase",
+              color: activeTab === item.key ? TXT : DIM,
+              borderBottom: activeTab === item.key ? `2px solid ${TXT}` : "2px solid transparent",
+            }}>
+            {item.label}
+          </Box>
+        ))}
       </Box>
 
       {/* Grid lines (decorative) */}
@@ -699,13 +713,13 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       </Box>
 
       {/* Main: Content + Auth Sidebar */}
-      <Box sx={{ display: "flex", maxWidth: 1140, mx: "auto", py: 4, px: 3, gap: 4, minHeight: "calc(100vh - 82px)", position: "relative", zIndex: 5 }}>
-        <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto", maxHeight: "calc(100vh - 110px)", pr: 2 }}>
+      <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, maxWidth: 1140, mx: "auto", py: { xs: 2, sm: 4 }, px: { xs: 2, sm: 3 }, gap: { xs: 3, md: 4 }, minHeight: "calc(100vh - 82px)", position: "relative", zIndex: 5 }}>
+        <Box sx={{ flex: 1, minWidth: 0, overflowY: { xs: "visible", md: "auto" }, maxHeight: { xs: "none", md: "calc(100vh - 110px)" }, pr: { xs: 0, md: 2 } }}>
           {renderContent()}
         </Box>
-        <Box id="signin-card" sx={{ width: 300, flexShrink: 0 }}>
+        <Box id="signin-card" sx={{ width: { xs: "100%", md: 300 }, flexShrink: 0 }}>
           <Box sx={{
-            position: "sticky", top: 100,
+            position: { xs: "static", md: "sticky" }, top: 100,
             border: `1px solid ${LINE2}`, bgcolor: "rgba(245,243,239,.9)", p: 3,
           }}>
             <Box sx={{ position: "absolute", top: -6, left: -6, width: 8, height: 8, borderTop: `1px solid rgba(20,20,20,.45)`, borderLeft: `1px solid rgba(20,20,20,.45)` }} />

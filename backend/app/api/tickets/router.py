@@ -634,18 +634,19 @@ async def process_ticket_with_agents(ticket_id: str, db: Session = Depends(get_d
     ticket = db.query(models.Ticket).filter(models.Ticket.id == ticket_id).first()
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    try:
-        from app.agents.orchestrator import orchestrate_case
-        ticket_data = {"id": ticket.id, "title": ticket.title, "description": ticket.description,
-                       "category": ticket.category, "priority": ticket.priority, "owner": ticket.owner, "country": "USA"}
-        result = await orchestrate_case(ticket_data)
-        db.add(models.CaseEvent(ticket_id=ticket_id, event_type="AGENT_PROCESSED",
-            description=f"Ticket processed by orchestrator. Decision: {result.get('decision', 'unknown')}",
-            occurred_at=datetime.utcnow(), user_id="system"))
-        db.commit()
-        return {"message": "Ticket processed by agents", "ticket_id": ticket_id, "orchestration_result": result}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agent processing failed: {str(e)}")
+    # The pipeline already started on ticket creation: wait for it, never run it twice.
+    import asyncio
+    from db.Models import Run
+    for _ in range(60):
+        db.expire_all()
+        run = db.query(Run).filter(Run.ticket_id == ticket_id).order_by(Run.started_at.desc()).first()
+        if run and run.status != "RUNNING":
+            break
+        await asyncio.sleep(1)
+    last = db.query(models.CaseEvent).filter(models.CaseEvent.ticket_id == ticket_id).order_by(models.CaseEvent.id.desc()).first()
+    status = db.get(models.Ticket, ticket_id).status
+    return {"message": "Processed", "ticket_id": ticket_id, "orchestration_result":
+            {"decision": status, "next_action": status, "summary": last.description if last else ""}}
 
 
 @router.post("/{ticket_id}/escalate")

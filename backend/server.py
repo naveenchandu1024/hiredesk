@@ -147,8 +147,10 @@ async def chat_endpoint(payload: dict, background_tasks: BackgroundTasks):
         return {"reply": "Please describe your request.", "agent": "system", "category": "general", "decision": "IN_PROGRESS", "trace": []}
 
     # Detect if this is just a question (no ticket needed) vs an actual request
-    QUESTION_ONLY = ["what is", "what are", "how do", "how can", "tell me about",
-                     "explain", "policy for", "rules for", "do we have", "can you explain",
+    QUESTION_ONLY = ["what is", "what are", "what's", "how do", "how can", "how many",
+                     "how much", "how long", "tell me about", "explain", "policy for",
+                     "rules for", "do we have", "can you explain", "am i", "do i",
+                     "is there", "are there", "when does", "when do", "who is", "who do",
                      "track", "status", "my ticket", "hi", "hello", "help"]
     is_question = any(message.lower().strip().startswith(q) for q in QUESTION_ONLY)
 

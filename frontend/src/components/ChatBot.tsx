@@ -39,27 +39,21 @@ interface ChatBotProps {
   onTicketCreated?: () => void
 }
 
+const WELCOME_MSG: Message = {
+  id: "welcome",
+  sender: "bot",
+  text: "Hello! I'm HireDesk AI, powered by Claude.\n\nHow can I help you today? Use the quick actions below or type your question.\n\nTip: Paste a ticket ID to track its status!",
+  agentUsed: "system",
+  timestamp: new Date(),
+}
+
 const ChatBot: React.FC<ChatBotProps> = ({ onTicketCreated }) => {
   const [open, setOpen] = useState(false)
   const [showManual, setShowManual] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "welcome",
-      sender: "bot",
-      text: "Hello! I'm HireDesk AI, powered by Claude.\n\nHow can I help you today? Use the quick actions below or type your question.\n\nTip: Paste a ticket ID to track its status!",
-      agentUsed: "system",
-      timestamp: new Date(),
-    },
-  ])
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MSG])
   const [input, setInput] = useState("")
   const [loading, setLoading] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
-    }
-  }, [messages, loading])
 
   const getUserId = (): string => {
     try {
@@ -69,6 +63,38 @@ const ChatBot: React.FC<ChatBotProps> = ({ onTicketCreated }) => {
       return "emp001"
     }
   }
+
+  const getChatKey = () => `hiredesk_chat_${getUserId()}`
+
+  // Load persisted chat history on mount
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(getChatKey())
+      if (saved) {
+        const parsed: Message[] = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed.map(m => ({ ...m, timestamp: new Date(m.timestamp) })))
+          return
+        }
+      }
+    } catch { /* ignore parse errors */ }
+    setMessages([WELCOME_MSG])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Persist chat history whenever messages change (keep last 100)
+  useEffect(() => {
+    try {
+      localStorage.setItem(getChatKey(), JSON.stringify(messages.slice(-100)))
+    } catch { /* storage full or unavailable */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages])
+
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight
+    }
+  }, [messages, loading])
 
   const sendMessage = async (text: string) => {
     if (!text.trim() || loading) return
@@ -98,8 +124,8 @@ const ChatBot: React.FC<ChatBotProps> = ({ onTicketCreated }) => {
         timestamp: new Date(),
       }
       setMessages((prev) => [...prev, botMsg])
-      // If a ticket was created, notify parent to refresh ticket list
-      if (result.ticketId && onTicketCreated) {
+      // Always refresh My Tickets after any bot reply — a ticket may have been created
+      if (onTicketCreated) {
         onTicketCreated()
       }
     } catch {
