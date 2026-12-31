@@ -2,7 +2,8 @@
 import logging
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, BackgroundTasks
+from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
 
 from db.database import create_tables
@@ -123,44 +124,118 @@ async def agents_status():
             "onboarding":   {"model": MODEL_HAIKU,  "type": "subagent", "status": "ready"},
             "compliance":   {"model": MODEL_SONNET, "type": "subagent", "status": "ready"},
             "grievance":    {"model": MODEL_SONNET, "type": "subagent", "status": "ready"},
+            "relocation":   {"model": MODEL_SONNET, "type": "subagent", "status": "ready"},
         },
     }
 
 
 @app.post("/chat", tags=["chat"])
-async def chat_endpoint(payload: dict):
-    """Chat endpoint — routes natural-language messages through the agent pipeline."""
-    from app.agents.triage_agent import triage_ticket
-    from app.agents.orchestrator import orchestrate_case
+async def chat_endpoint(payload: dict, background_tasks: BackgroundTasks):
+    """Chat endpoint — creates a real DB ticket and runs the full agent pipeline."""
+    from db.database import SessionLocal
+    from db.Models import Ticket as TicketModel, CaseEvent
+    from app.ai.portkey_client import get_ai_client
+    from app.agents.case_flow import run_case
+    from sqlalchemy import func
+    from datetime import timedelta
 
     message = payload.get("message", "")
     user_id = payload.get("user_id", "unknown")
 
-    ticket = {
-        "id": f"chat-{user_id}-{int(__import__('time').time())}",
-        "title": message[:100],
-        "description": message,
-        "owner": user_id,
-        "source": "chatbot",
-    }
+    if not message.strip():
+        return {"reply": "Please describe your request.", "agent": "system", "category": "general", "decision": "IN_PROGRESS", "trace": []}
 
-    result = await orchestrate_case(ticket)
-    agent_result = result.get("agent_result", {})
-    agent_response = (
-        agent_result.get("summary")
-        or agent_result.get("response")
-        or agent_result.get("answer")
-        or agent_result.get("recommendation")
-        or "I've noted your request. An HR representative will follow up."
-    )
+    db = SessionLocal()
+    try:
+        from app.agents.triage_agent import triage_ticket as quick_triage
+        raw_ticket = {"id": "chat-temp", "title": message[:100], "description": message, "owner": user_id}
+        quick = quick_triage(raw_ticket)
+        category = quick.get("category", "policy")
 
-    return {
-        "reply": agent_response,
-        "agent": result.get("assigned_agent", "Policy Agent"),
-        "category": result.get("category", "general"),
-        "decision": result.get("decision", "IN_PROGRESS"),
-        "trace": result.get("trace", []),
-    }
+        max_id = db.query(func.count(TicketModel.id)).scalar() or 0
+        ticket_id = f"TK-{max_id + 1:06d}"
+        db_ticket = TicketModel(
+            id=ticket_id,
+            title=message[:100],
+            description=message,
+            category=category,
+            priority=quick.get("priority", "medium"),
+            status="NEW",
+            owner=user_id,
+            source_channel="chatbot",
+            due_date=datetime.utcnow() + timedelta(days=7),
+        )
+        db.add(db_ticket)
+        db.add(CaseEvent(ticket_id=ticket_id, event_type="CREATED",
+                         description=f"Ticket created via chat by {user_id}", user_id=user_id))
+        db.commit()
+
+        ticket_dict = {"id": ticket_id, "title": message[:100], "description": message,
+                       "category": category, "priority": quick.get("priority", "medium"), "owner": user_id}
+
+        try:
+            result = run_case(db, ticket_dict, actor=user_id)
+        except Exception as e:
+            logger.warning("Pipeline error in chat: %s", e)
+            result = {"decision": "HUMAN_TAKEOVER"}
+
+        decision = result.get("decision", "IN_PROGRESS")
+
+        client = get_ai_client()
+        reply = None
+        if client.is_available:
+            try:
+                agent_summary = result.get("summary") or result.get("agent_recommendation") or ""
+                system_prompt = (
+                    "You are HireDesk AI, a friendly and professional HR assistant. "
+                    "Reply in 2-4 sentences. Be warm, specific, and helpful. "
+                    "Do NOT use bullet points or headers. Write as a conversational reply. "
+                    "Mention the ticket ID and what will happen next."
+                )
+                decision_ctx = {
+                    "RESOLVED": f"The request was auto-resolved. Ticket {ticket_id} is now RESOLVED.",
+                    "WAITING_APPROVAL": f"The request was sent for approval. Ticket {ticket_id} is WAITING_APPROVAL.",
+                    "HUMAN_TAKEOVER": f"The request needs human review. Ticket {ticket_id} has been assigned to HR.",
+                    "IN_PROGRESS": f"The request is being processed. Ticket {ticket_id} is IN_PROGRESS.",
+                }.get(decision, f"Ticket {ticket_id} has been created.")
+                user_ctx = f"Employee message: {message}\nCategory: {category}\nDecision: {decision_ctx}\nAgent note: {agent_summary}"
+                ai_result = client.call_claude(system_prompt, user_ctx, max_tokens=200, temperature=0.5,
+                                               metadata={"agent_name": "chat_response", "case_id": ticket_id})
+                if ai_result.get("ok") and ai_result.get("response_text"):
+                    reply = ai_result["response_text"].strip()
+            except Exception as e:
+                logger.warning("Chat AI reply failed: %s", e)
+
+        if not reply:
+            if decision == "RESOLVED":
+                reply = f"Great news! Your {category} request has been auto-approved by our AI agent. Ticket {ticket_id} is now resolved. You'll receive a notification shortly."
+            elif decision == "WAITING_APPROVAL":
+                approver = result.get("approver_id", "your manager")
+                reply = f"Your {category} request (Ticket {ticket_id}) has been sent to {approver} for approval. Our AI agent has included a recommendation. You'll be notified once a decision is made."
+            elif decision == "HUMAN_TAKEOVER":
+                reply = f"Your request (Ticket {ticket_id}) has been escalated to HR for personal attention. An HR officer will follow up with you directly."
+            else:
+                reply = f"I've logged your {category} request as Ticket {ticket_id}. Our AI agents are processing it now. You can track the status in your ticket dashboard."
+
+        return {
+            "reply": reply,
+            "agent": f"{category.title()} Agent",
+            "category": category,
+            "decision": decision,
+            "ticket_id": ticket_id,
+            "trace": [],
+        }
+    except Exception as exc:
+        logger.error("Chat endpoint error: %s", exc)
+        return {
+            "reply": "I've received your message and logged a request. An HR representative will follow up with you shortly.",
+            "agent": "system",
+            "category": "general",
+            "decision": "IN_PROGRESS",
+            "trace": [],
+        }
+    finally:
+        db.close()
 
 
 @app.post("/idempotency/validate", tags=["idempotency"])

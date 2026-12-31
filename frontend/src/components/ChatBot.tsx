@@ -18,10 +18,11 @@ interface Message {
 
 const QUICK_REPLIES = [
   { label: "Salary", message: "I have a salary question" },
-  { label: "Leave", message: "I want to check my leave balance" },
+  { label: "Leave", message: "I want to request 2 days annual leave" },
   { label: "Access", message: "I have a system access issue" },
   { label: "Policy", message: "I have a policy question" },
   { label: "Benefits", message: "Tell me about my benefits" },
+  { label: "Relocation", message: "I want to apply for relocation assistance" },
   { label: "Grievance", message: "I need to file a complaint" },
   { label: "Track", message: "Track my ticket status" },
 ]

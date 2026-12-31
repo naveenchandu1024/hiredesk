@@ -11,18 +11,19 @@ logger = logging.getLogger(__name__)
 
 CATEGORIES = [
     "salary", "leave", "policy", "access",
-    "benefits", "onboarding", "compliance", "grievance",
+    "benefits", "onboarding", "compliance", "grievance", "relocation",
 ]
 
 KEYWORD_MAP: Dict[str, list] = {
-    "salary":     ["salary", "pay", "bonus", "compensation", "increment", "payroll", "deduction", "payslip", "wage", "deposited", "bank account", "not paid"],
-    "leave":      ["leave", "vacation", "sick", "day off", "time off", "pto", "absence", "holiday"],
-    "policy":     ["policy", "rule", "guideline", "procedure", "code of conduct", "handbook", "remote work"],
-    "access":     ["login", "password", "vpn", "locked out", "cannot login", "403", "forbidden", "reset password"],
-    "benefits":   ["benefit", "insurance", "health", "dental", "vision", "wellness", "perk", "gym", "spouse", "enrollment"],
-    "onboarding": ["onboarding", "new joiner", "induction", "orientation", "first day", "welcome", "new employee", "new hire", "starting monday", "new team member"],
-    "compliance": ["compliance", "audit", "regulation", "legal", "gdpr", "hipaa", "investigation", "data subject", "data request", "privacy", "data protection"],
-    "grievance":  ["grievance", "complaint", "harassment", "discrimination", "dispute", "conflict", "whistleblower", "inappropriate", "hostile", "bully"],
+    "salary":      ["salary", "pay", "bonus", "compensation", "increment", "payroll", "deduction", "payslip", "wage", "deposited", "bank account", "not paid", "reimbursement"],
+    "leave":       ["leave", "vacation", "sick", "day off", "time off", "pto", "absence", "holiday"],
+    "policy":      ["policy", "rule", "guideline", "procedure", "code of conduct", "handbook", "remote work"],
+    "access":      ["login", "password", "vpn", "locked out", "cannot login", "403", "forbidden", "reset password"],
+    "benefits":    ["benefit", "insurance", "health", "dental", "vision", "wellness", "perk", "gym", "spouse", "enrollment"],
+    "onboarding":  ["onboarding", "new joiner", "induction", "orientation", "first day", "welcome", "new employee", "new hire", "starting monday", "new team member"],
+    "compliance":  ["compliance", "audit", "regulation", "legal", "gdpr", "hipaa", "investigation", "data subject", "data request", "privacy", "data protection"],
+    "grievance":   ["grievance", "complaint", "harassment", "discrimination", "dispute", "conflict", "whistleblower", "inappropriate", "hostile", "bully"],
+    "relocation":  ["relocation", "relocate", "transfer", "move city", "move office", "new location", "shifting", "moving expenses", "relocation package", "city transfer"],
 }
 
 KEYWORD_WEIGHTS: Dict[str, Dict[str, int]] = {

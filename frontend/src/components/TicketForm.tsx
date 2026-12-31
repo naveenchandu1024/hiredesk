@@ -30,6 +30,7 @@ const TicketForm: React.FC<TicketFormProps> = ({ onTicketCreated, employeeId: pr
     { value: "onboarding", label: "Onboarding" },
     { value: "compliance", label: "Compliance" },
     { value: "grievance", label: "Grievance" },
+    { value: "relocation", label: "Relocation & Transfer" },
   ]
 
   const priorities = [

@@ -161,7 +161,7 @@ class PortkeyClient:
         system = (
             "You are an HR Intake & Triage Agent. Classify the ticket.\n"
             "Return ONLY valid JSON with keys: category, priority, sensitivity, intent, reasoning, confidence.\n"
-            "category must be one of: salary, leave, policy, access, benefits, onboarding, compliance, grievance.\n"
+            "category must be one of: salary, leave, policy, access, benefits, onboarding, compliance, grievance, relocation.\n"
             "priority must be one of: low, medium, high, urgent.\n"
             "sensitivity must be one of: low, medium, high, critical.\n"
             "confidence is a float 0-1."
@@ -221,6 +221,32 @@ class PortkeyClient:
         result = self.call_claude(system, user, model=MODEL_SONNET, max_tokens=1024,
                                   metadata={"agent_name": "policy_agent"})
         return result.get("parsed") if result.get("ok") else None
+
+    def call_chat_response(self, user_message: str, category: str, employee_id: str, context: dict) -> Dict[str, Any]:
+        """Generate a natural language chat response after ticket processing."""
+        system = (
+            "You are HireDesk AI, a professional HR assistant. You have just processed an employee's HR request.\n"
+            "Give a warm, professional, concise response (2-4 sentences max).\n"
+            "If the ticket was auto-approved, confirm it clearly. If it needs approval, say who will review it.\n"
+            "Always mention the ticket ID if provided. Be empathetic and helpful.\n"
+            "Do NOT use bullet points or headers. Write as natural conversational text."
+        )
+        balance_info = ""
+        if category == "leave" and context.get("balance"):
+            b = context["balance"]
+            balance_info = f" Current leave balance: Annual={b.get('annual', 0)}d, Sick={b.get('sick', 0)}d."
+        user = (
+            f"Category: {category}\n"
+            f"Employee: {employee_id}\n"
+            f"Request: {user_message}\n"
+            f"Processing result: {context.get('status', 'ticket created')}\n"
+            f"Ticket ID: {context.get('ticket_id', 'N/A')}\n"
+            f"Decision: {context.get('decision', 'pending')}\n"
+            f"Agent recommendation: {context.get('recommendation', '')}{balance_info}"
+        )
+        return self.call_claude(system, user, model=MODEL_HAIKU, max_tokens=256,
+                                metadata={"agent_name": "chat_response", "ticket_type": category},
+                                temperature=0.5)
 
     def call_hr_recommendation(self, ticket: dict, action: str, policy_note: str) -> Optional[str]:
         system = (

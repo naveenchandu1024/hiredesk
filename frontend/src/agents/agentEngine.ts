@@ -175,6 +175,7 @@ const mcpTools = {
       benefits: { title: "Benefits Policy v2.0", content: "Health insurance: company covers 80%. Dental: optional add-on. Gym allowance: $50/month. Training budget: $2000/year. WFH equipment: one-time $500.", version: "2.0" },
       compliance: { title: "Compliance Handbook v4.0", content: "Data protection: GDPR compliant. Background checks: mandatory for finance roles. Code of conduct: reviewed annually. Whistleblower: anonymous reporting via ethics hotline.", version: "4.0" },
       grievance: { title: "Grievance Procedure v1.2", content: "Step 1: Raise with manager. Step 2: HR mediation. Step 3: Formal investigation. Step 4: Appeal panel. Timeline: 5 working days per step. Confidential throughout.", version: "1.2" },
+      relocation: { title: "Relocation Policy v1.0", content: "Company-sponsored relocation requires HR pre-approval and minimum 1 year tenure. Package covers moving costs, temporary housing up to 60 days, and travel allowance. Finance sign-off required for packages over $5,000.", version: "1.0" },
       onboarding: { title: "Onboarding Checklist v2.3", content: "Day 1: IT setup, badge, orientation. Week 1: Team intros, tool access, buddy assigned. Month 1: Role training, first 1:1. Month 3: Probation review.", version: "2.3" },
     }
     return policies[topic] || { title: "General HR Policy", content: "Contact HR for detailed policy information.", version: "1.0" }
@@ -254,6 +255,7 @@ function triageOrchestrator(ticket: Ticket) {
   else if (text.match(/onboard|new joiner|first day|orientation|setup/)) { category = "onboarding"; intent = "onboarding_request" }
   else if (text.match(/compliance|data|privacy|gdpr|background|audit/)) { category = "compliance"; intent = "compliance_check" }
   else if (text.match(/grievance|complaint|harassment|discrimination|unfair|bully/)) { category = "grievance"; intent = "grievance_filing" }
+  else if (text.match(/relocat|transfer|move city|move office|shifting|moving expenses/)) { category = "relocation"; intent = "relocation_request" }
   else if (text.match(/policy|procedure|rule|guideline|handbook|regulation/)) { category = "policy"; intent = "policy_question" }
 
   const priority = skills.classifyUrgency(ticket.title, ticket.description)
@@ -320,7 +322,8 @@ export async function runAgentPipeline(ticket: Ticket): Promise<AgentPipelineRes
   const t4 = Date.now()
   const agentMap: Record<string, string> = {
     salary: "Payroll", leave: "Leave", policy: "Policy", access: "Access",
-    benefits: "Benefits", onboarding: "Onboarding", compliance: "Compliance", grievance: "Grievance",
+    benefits: "Benefits", onboarding: "Onboarding", compliance: "Compliance",
+    grievance: "Grievance", relocation: "HR",
   }
   const agentLabel = agentMap[triageResult.category] || "Policy"
   const subagentResult = fallbackSubagent(triageResult.category, ticket)
@@ -408,13 +411,14 @@ Created: ${created}${agentInfo}${decision}${response}`
 
 export function detectChatIntent(message: string): { intent: string; category: string; quickReply: string } {
   const text = message.toLowerCase()
-  if (text.match(/salary|pay|compensation|bonus|bank/)) return { intent: "payroll", category: "salary", quickReply: "Let me check your payroll records..." }
-  if (text.match(/leave|vacation|day off|sick|time off/)) return { intent: "leave", category: "leave", quickReply: "Checking your leave balance..." }
-  if (text.match(/access|login|password|system|vpn/)) return { intent: "access", category: "access", quickReply: "Looking into your access issue..." }
+  if (text.match(/salary|pay|compensation|bonus|bank|reimbursement|payslip/)) return { intent: "payroll", category: "salary", quickReply: "Let me check your payroll records..." }
+  if (text.match(/leave|vacation|day off|sick|time off|annual leave/)) return { intent: "leave", category: "leave", quickReply: "Checking your leave balance..." }
+  if (text.match(/access|login|password|system|vpn|locked out/)) return { intent: "access", category: "access", quickReply: "Looking into your access issue..." }
   if (text.match(/policy|procedure|rule|guideline/)) return { intent: "policy", category: "policy", quickReply: "Searching our policy database..." }
-  if (text.match(/benefit|insurance|health|gym/)) return { intent: "benefits", category: "benefits", quickReply: "Pulling up benefits information..." }
-  if (text.match(/onboard|new|setup|first day/)) return { intent: "onboarding", category: "onboarding", quickReply: "Checking onboarding status..." }
-  if (text.match(/complaint|grievance|harassment|unfair/)) return { intent: "grievance", category: "grievance", quickReply: "I understand this is sensitive. Let me help..." }
+  if (text.match(/benefit|insurance|health|gym|dental|wellness/)) return { intent: "benefits", category: "benefits", quickReply: "Pulling up benefits information..." }
+  if (text.match(/relocat|transfer|move city|move office|shifting|moving expenses/)) return { intent: "relocation", category: "relocation", quickReply: "Let me check the relocation policy for you..." }
+  if (text.match(/onboard|new hire|setup|first day|orientation/)) return { intent: "onboarding", category: "onboarding", quickReply: "Checking onboarding status..." }
+  if (text.match(/complaint|grievance|harassment|unfair|discrimination/)) return { intent: "grievance", category: "grievance", quickReply: "I understand this is sensitive. Let me help..." }
   if (text.match(/compliance|privacy|data|gdpr/)) return { intent: "compliance", category: "compliance", quickReply: "Checking compliance requirements..." }
   if (text.match(/hi|hello|hey|help/)) return { intent: "greeting", category: "general", quickReply: "Hello! I'm your HR AI assistant. How can I help you today?" }
   return { intent: "unknown", category: "policy", quickReply: "Let me find the right information for you..." }

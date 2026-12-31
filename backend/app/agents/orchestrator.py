@@ -17,6 +17,7 @@ from app.agents.benefits_agent import process_benefits_request
 from app.agents.onboarding_agent import process_onboarding_request
 from app.agents.compliance_agent import process_compliance_request
 from app.agents.grievance_agent import process_grievance
+from app.agents.relocation_agent import process_relocation_request
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,7 @@ AGENT_MAP = {
     "onboarding": ("Onboarding Agent",  process_onboarding_request),
     "compliance": ("Compliance Agent",  process_compliance_request),
     "grievance":  ("Grievance Agent",   process_grievance),
+    "relocation": ("Relocation Agent",  process_relocation_request),
 }
 
 

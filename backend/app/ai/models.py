@@ -19,6 +19,7 @@ class TicketCategory(str, Enum):
     ONBOARDING = "onboarding"
     COMPLIANCE = "compliance"
     GRIEVANCE = "grievance"
+    RELOCATION = "relocation"
 
 
 class Priority(str, Enum):

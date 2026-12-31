@@ -29,14 +29,15 @@ logger = logging.getLogger(__name__)
 # ── Keyword tables (fallback) ────────────────────────────────
 
 KEYWORD_MAP: Dict[str, list] = {
-    "salary":     ["salary", "pay", "bonus", "compensation", "payroll", "deduction", "payslip", "wage", "deposited", "bank account"],
-    "leave":      ["leave", "vacation", "sick", "day off", "time off", "pto", "absence", "holiday"],
-    "policy":     ["policy", "rule", "guideline", "procedure", "code of conduct", "handbook", "remote work"],
-    "access":     ["login", "password", "vpn", "locked out", "cannot login", "403", "forbidden", "reset password"],
-    "benefits":   ["benefit", "insurance", "health", "dental", "vision", "wellness", "gym", "spouse", "enrollment"],
-    "onboarding": ["onboarding", "new joiner", "orientation", "first day", "new employee", "new hire", "new team member"],
-    "compliance": ["compliance", "audit", "regulation", "legal", "gdpr", "hipaa", "data subject", "data request", "data protection"],
-    "grievance":  ["grievance", "complaint", "harassment", "discrimination", "dispute", "conflict", "whistleblower", "hostile"],
+    "salary":      ["salary", "pay", "bonus", "compensation", "payroll", "deduction", "payslip", "wage", "deposited", "bank account", "reimbursement"],
+    "leave":       ["leave", "vacation", "sick", "day off", "time off", "pto", "absence", "holiday"],
+    "policy":      ["policy", "rule", "guideline", "procedure", "code of conduct", "handbook", "remote work"],
+    "access":      ["login", "password", "vpn", "locked out", "cannot login", "403", "forbidden", "reset password"],
+    "benefits":    ["benefit", "insurance", "health", "dental", "vision", "wellness", "gym", "spouse", "enrollment"],
+    "onboarding":  ["onboarding", "new joiner", "orientation", "first day", "new employee", "new hire", "new team member"],
+    "compliance":  ["compliance", "audit", "regulation", "legal", "gdpr", "hipaa", "data subject", "data request", "data protection"],
+    "grievance":   ["grievance", "complaint", "harassment", "discrimination", "dispute", "conflict", "whistleblower", "hostile"],
+    "relocation":  ["relocation", "relocate", "transfer", "move city", "move office", "new location", "shifting", "moving expenses", "relocation package"],
 }
 
 KEYWORD_WEIGHTS: Dict[str, Dict[str, int]] = {

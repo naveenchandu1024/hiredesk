@@ -170,6 +170,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     { name: "Onboarding Agent", type: "Subagent", model: "claude-haiku-3-5", icon: "🆕", desc: "Handles new employee setup, orientation checklists, and buddy assignments." },
     { name: "Compliance Agent", type: "Subagent", model: "claude-sonnet-4", icon: "⚖️", desc: "Addresses GDPR, data privacy, background checks, and audit-related queries." },
     { name: "Grievance Agent", type: "Subagent", model: "claude-sonnet-4", icon: "📝", desc: "Handles workplace complaints with confidentiality. Escalates sensitive cases to HR." },
+    { name: "Relocation Agent", type: "Subagent", model: "claude-sonnet-4", icon: "🚚", desc: "Handles relocation and transfer requests. Verifies eligibility, routes to HR with cost estimates." },
   ]
 
   const Bracket = ({ children, sx = {} }: { children: React.ReactNode; sx?: any }) => (
@@ -209,7 +210,7 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <Grid container spacing={1.5} sx={{ mb: 3 }}>
               {[
                 { label: "AI Agents", value: "10", sub: "2 orchestrators + 8 subagents" },
-                { label: "Categories", value: "8", sub: "Salary, Leave, Policy & more" },
+                { label: "Categories", value: "9", sub: "Salary, Leave, Relocation & more" },
                 { label: "Avg Response", value: "<2s", sub: "Claude-powered via Portkey" },
                 { label: "RBAC Roles", value: "5", sub: "Role-based access control" },
               ].map((s) => (
@@ -240,6 +241,57 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   <Chip key={t} label={t} size="small" sx={{ bgcolor: "transparent", border: `1px solid ${LINE2}`, color: TXT, fontFamily: M, fontSize: 9, letterSpacing: ".04em", borderRadius: "3px" }} />
                 ))}
               </Box>
+            </Box>
+            {/* Animated Agent Pipeline */}
+            <Box sx={{ mt: 2, p: 2, bgcolor: "rgba(245,243,239,.8)", border: `1px solid ${LINE}`, overflow: "hidden" }}>
+              <Typography sx={{ fontFamily: M, fontSize: 10, letterSpacing: ".06em", color: DIM, textTransform: "uppercase", mb: 2 }}>
+                Live Agent Pipeline
+              </Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, overflowX: "auto", pb: 1 }}>
+                {[
+                  { label: "Employee", icon: "👤", color: "#6366f1", desc: "Submits request" },
+                  { label: "Triage AI", icon: "🔍", color: "#f59e0b", desc: "Classifies & routes" },
+                  { label: "Policy Check", icon: "📋", color: "#3b82f6", desc: "Validates rules" },
+                  { label: "Specialist", icon: "🤖", color: "#10b981", desc: "AI processes" },
+                  { label: "Approval Gate", icon: "✅", color: "#8b5cf6", desc: "Human review" },
+                  { label: "Resolved", icon: "🎉", color: "#ef4444", desc: "Action taken" },
+                ].map((step, i) => (
+                  <React.Fragment key={step.label}>
+                    <Box sx={{
+                      display: "flex", flexDirection: "column", alignItems: "center", minWidth: 68, flexShrink: 0,
+                      animation: `fadeInUp${i} 0.4s ease ${i * 0.12}s both`,
+                      [`@keyframes fadeInUp${i}`]: { from: { opacity: 0, transform: "translateY(8px)" }, to: { opacity: 1, transform: "none" } },
+                    }}>
+                      <Box sx={{
+                        width: 42, height: 42, borderRadius: "10px", display: "flex", alignItems: "center",
+                        justifyContent: "center", fontSize: 18, bgcolor: `${step.color}18`,
+                        border: `1px solid ${step.color}35`, mb: 0.5,
+                        animation: `pulse${i} 2.4s ease ${i * 0.3}s infinite`,
+                        [`@keyframes pulse${i}`]: { "0%, 100%": { boxShadow: "none" }, "50%": { boxShadow: `0 0 0 4px ${step.color}18` } },
+                      }}>
+                        {step.icon}
+                      </Box>
+                      <Typography sx={{ fontFamily: M, fontSize: 8, color: TXT, letterSpacing: ".04em", textAlign: "center", fontWeight: 600 }}>
+                        {step.label}
+                      </Typography>
+                      <Typography sx={{ fontFamily: M, fontSize: 7, color: DIM, letterSpacing: ".03em", textAlign: "center", mt: 0.3 }}>
+                        {step.desc}
+                      </Typography>
+                    </Box>
+                    {i < 5 && (
+                      <Box sx={{
+                        width: 18, height: 2, flexShrink: 0, mt: -1.5,
+                        background: `linear-gradient(90deg, ${["#6366f1","#f59e0b","#3b82f6","#10b981","#8b5cf6"][i]}, ${["#f59e0b","#3b82f6","#10b981","#8b5cf6","#ef4444"][i]})`,
+                        animation: `flowRight${i} 1.8s ease ${i * 0.2}s infinite`,
+                        [`@keyframes flowRight${i}`]: { "0%": { opacity: 0.25 }, "50%": { opacity: 1 }, "100%": { opacity: 0.25 } },
+                      }} />
+                    )}
+                  </React.Fragment>
+                ))}
+              </Box>
+              <Typography sx={{ fontFamily: M, fontSize: 8, color: DIM, letterSpacing: ".04em", mt: 1.5, textAlign: "center" }}>
+                Powered by Claude via Portkey · 10 specialized AI agents · Real-time processing
+              </Typography>
             </Box>
           </Box>
         )
@@ -305,6 +357,68 @@ const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           <Box>
             <Typography sx={{ fontFamily: S, fontWeight: 700, fontSize: 28, color: TXT, mb: .5, letterSpacing: "-.01em" }}>AI Agent Registry</Typography>
             <Typography sx={{ fontFamily: M, fontSize: 10, letterSpacing: ".05em", textTransform: "uppercase", color: DIM, mb: 3 }}>2 Orchestrators + 8 Specialist Subagents</Typography>
+
+            {/* Agent Pipeline Animation */}
+            <Box sx={{ border: `1px solid ${LINE}`, p: 2.5, mb: 3, bgcolor: "rgba(245,243,239,.6)", overflow: "hidden" }}>
+              <Typography sx={{ fontFamily: M, fontSize: 10, letterSpacing: ".05em", textTransform: "uppercase", color: DIM, mb: 2 }}>Live Pipeline Flow</Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0, overflowX: "auto", pb: 1 }}>
+                {[
+                  { label: "Ticket In", color: "#6366f1", icon: "📥" },
+                  { label: "Triage", color: "#f59e0b", icon: "🔍" },
+                  { label: "Case Router", color: "#ec4899", icon: "🎯" },
+                  { label: "AI Agent", color: "#10b981", icon: "🤖" },
+                  { label: "Decision", color: "#3b82f6", icon: "⚡" },
+                  { label: "Resolved", color: "#22c55e", icon: "✅" },
+                ].map((step, i) => (
+                  <React.Fragment key={step.label}>
+                    <Box sx={{
+                      display: "flex", flexDirection: "column", alignItems: "center", gap: .5,
+                      minWidth: 70, flexShrink: 0,
+                      animation: `agentPulse 2.4s ease-in-out infinite`,
+                      animationDelay: `${i * 0.4}s`,
+                      "@keyframes agentPulse": {
+                        "0%, 100%": { opacity: 0.4, transform: "scale(0.95)" },
+                        "50%": { opacity: 1, transform: "scale(1.05)" },
+                      },
+                    }}>
+                      <Box sx={{
+                        width: 44, height: 44, borderRadius: "8px",
+                        bgcolor: `${step.color}18`,
+                        border: `1.5px solid ${step.color}50`,
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        fontSize: 20,
+                        boxShadow: `0 0 12px ${step.color}30`,
+                      }}>
+                        {step.icon}
+                      </Box>
+                      <Typography sx={{ fontFamily: M, fontSize: 8.5, color: TXT, textAlign: "center", letterSpacing: ".03em", textTransform: "uppercase" }}>
+                        {step.label}
+                      </Typography>
+                    </Box>
+                    {i < 5 && (
+                      <Box sx={{ flex: 1, minWidth: 12, height: 1.5, position: "relative", overflow: "hidden", bgcolor: "rgba(20,20,20,.08)", mx: .5 }}>
+                        <Box sx={{
+                          position: "absolute", top: 0, left: "-100%", width: "100%", height: "100%",
+                          background: `linear-gradient(90deg, transparent, ${step.color}, transparent)`,
+                          animation: `flowPulse 2.4s linear infinite`,
+                          animationDelay: `${i * 0.4}s`,
+                          "@keyframes flowPulse": {
+                            "0%": { left: "-100%" },
+                            "100%": { left: "100%" },
+                          },
+                        }} />
+                      </Box>
+                    )}
+                  </React.Fragment>
+                ))}
+              </Box>
+              <Box sx={{ mt: 2, display: "flex", gap: 1, flexWrap: "wrap" }}>
+                {["Claude Haiku 3.5 (fast)", "Claude Sonnet 4 (complex)", "Portkey Gateway", "AWS Bedrock"].map(t => (
+                  <Chip key={t} label={t} size="small" sx={{ height: 18, fontSize: 9, bgcolor: "transparent", border: `1px solid ${LINE2}`, color: DIM, borderRadius: "3px", fontFamily: M, letterSpacing: ".03em" }} />
+                ))}
+              </Box>
+            </Box>
+
             <Box sx={{ display: "flex", flexDirection: "column", gap: 0 }}>
               {agents.map((a, i) => (
                 <Box key={a.name} sx={{ display: "flex", gap: 2, py: 2, borderBottom: i < agents.length - 1 ? `1px solid ${LINE}` : "none", borderLeft: `2px solid transparent`, pl: 2,

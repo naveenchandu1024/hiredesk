@@ -35,14 +35,15 @@ POLICY_GATED = {
 # Actions that always require a human approver (high-stakes, irreversible)
 ALWAYS_HUMAN = {
     "salary_change", "termination", "promotion",
-    "offboarding", "data_access", "access_admin", "grievance",
+    "offboarding", "data_access", "access_admin", "grievance", "relocation",
 }
 
 AUTONOMOUS = {"letter", "employment_letter", "password_reset", "password"}
 
 APPROVER_ROLE: Dict[str, str] = {
     "leave_request":  "manager",
-    "salary_change":  "hr",
+    "salary_change":  "payroll",
+    "payroll":        "payroll",
     "termination":    "hr",
     "data_access":    "hr",
     "grievance":      "hr",
@@ -50,6 +51,9 @@ APPROVER_ROLE: Dict[str, str] = {
     "access_admin":   "hr",
     "promotion":      "hr",
     "offboarding":    "hr",
+    "relocation":     "hr",
+    "benefits":       "hr",
+    "onboarding":     "hr",
 }
 
 
@@ -340,6 +344,11 @@ def _generate_hr_recommendation(ticket: dict, action: str) -> str:
             "Data Access Policy (GDPR): Access to personal data requires documented business "
             "justification and DPO sign-off for sensitive categories."
         ),
+        "relocation": (
+            "Relocation Policy: Company-sponsored relocation requires HR pre-approval, "
+            "cost estimate sign-off by Finance, and minimum 1 year tenure. "
+            "Package covers moving costs, temporary housing up to 60 days, travel."
+        ),
     }
     policy_note = action_policies.get(action, f"Action '{action}' requires HR review per company policy.")
 
@@ -524,9 +533,10 @@ def run_case(db: Session, ticket: dict, actor: str,
         return _policy_gate_access(db, run_id, ticket, actor, "access_vpn", triage)
 
     # Always-human: high-stakes actions
-    if intent in ALWAYS_HUMAN or category in {"salary", "grievance", "compliance"}:
+    if intent in ALWAYS_HUMAN or category in {"salary", "grievance", "compliance", "relocation"}:
         action = intent if intent in ALWAYS_HUMAN else {
-            "salary": "salary_change", "grievance": "grievance", "compliance": "data_access"
+            "salary": "salary_change", "grievance": "grievance",
+            "compliance": "data_access", "relocation": "relocation",
         }.get(category, "salary_change")
         return _always_human_approval(db, run_id, ticket, actor, action, triage)
 
