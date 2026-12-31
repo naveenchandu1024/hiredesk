@@ -1,0 +1,184 @@
+/* HireDesk — Nova-inspired warm editorial theme */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600&family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #efece6;
+  --bg-card: #f5f3ef;
+  --bg-surface: #e8e5de;
+  --line: rgba(20,20,20,.09);
+  --line-2: rgba(20,20,20,.18);
+  --txt: #141414;
+  --dim: rgba(20,20,20,.5);
+  --faint: rgba(20,20,20,.16);
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --sans: 'Schibsted Grotesk', 'Helvetica Neue', Arial, sans-serif;
+  --rainbow: conic-gradient(from 200deg at 50% 50%, #ffb347, #ff8a3d 18%, #ff5a5f 34%, #ff3d8b 50%, #ff5a5f 66%, #ff8a3d 82%, #ffb347);
+  --accent-orange: #ffb347;
+  --accent-coral: #ff8a3d;
+  --accent-red: #ff5a5f;
+  --accent-pink: #ff3d8b;
+  --accent-green: #3d9970;
+  --accent-blue: #4a90d9;
+  --shadow-sm: 0 1px 3px rgba(20,20,20,.06);
+  --shadow-md: 0 4px 12px rgba(20,20,20,.08);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--txt);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: rgba(20,20,20,.18); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(20,20,20,.35); }
+
+::selection { background: rgba(255,138,61,.2); }
+
+.mono { font-family: var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+
+/* MUI overrides */
+.MuiPaper-root {
+  background-color: var(--bg-card) !important;
+  color: var(--txt) !important;
+  border: 1px solid var(--line-2) !important;
+  box-shadow: none !important;
+}
+
+.MuiCard-root {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--line-2) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  transition: border-color .2s !important;
+}
+.MuiCard-root:hover {
+  border-color: rgba(20,20,20,.3) !important;
+}
+
+.MuiAppBar-root {
+  background: rgba(239,236,230,.92) !important;
+  backdrop-filter: blur(8px) !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: none !important;
+  color: var(--txt) !important;
+}
+
+.MuiButton-contained {
+  background: var(--txt) !important;
+  color: var(--bg) !important;
+  font-weight: 600 !important;
+  border: 1px solid var(--txt) !important;
+  border-radius: 3px !important;
+  box-shadow: none !important;
+  text-transform: uppercase !important;
+  font-family: var(--mono) !important;
+  font-size: 11px !important;
+  letter-spacing: .05em !important;
+}
+.MuiButton-contained:hover {
+  background: rgba(20,20,20,.85) !important;
+}
+
+.MuiButton-outlined {
+  border-color: var(--line-2) !important;
+  color: var(--txt) !important;
+  border-radius: 3px !important;
+  font-family: var(--mono) !important;
+  font-size: 11px !important;
+  letter-spacing: .05em !important;
+  text-transform: uppercase !important;
+}
+
+.MuiTextField-root .MuiOutlinedInput-root {
+  color: var(--txt) !important;
+  background: rgba(239,236,230,.6) !important;
+  border-radius: 3px !important;
+  font-family: var(--sans) !important;
+}
+.MuiTextField-root .MuiOutlinedInput-notchedOutline { border-color: var(--line-2) !important; }
+.MuiTextField-root .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline { border-color: rgba(20,20,20,.35) !important; }
+.MuiTextField-root .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-color: var(--txt) !important; }
+.MuiTextField-root .MuiInputLabel-root { color: var(--dim) !important; }
+.MuiTextField-root .MuiInputLabel-root.Mui-focused { color: var(--txt) !important; }
+
+.MuiSelect-root, .MuiSelect-select { color: var(--txt) !important; background: rgba(239,236,230,.6) !important; }
+.MuiMenuItem-root { color: var(--txt) !important; }
+.MuiMenuItem-root:hover { background: var(--bg-surface) !important; }
+
+.MuiAlert-root { border-radius: 3px !important; }
+.MuiAlert-standardInfo { background: rgba(74,144,217,.08) !important; color: #2a5a8a !important; border: 1px solid rgba(74,144,217,.2) !important; }
+.MuiAlert-standardSuccess { background: rgba(61,153,112,.08) !important; color: #2a6e4e !important; border: 1px solid rgba(61,153,112,.2) !important; }
+.MuiAlert-standardWarning { background: rgba(255,179,71,.1) !important; color: #8a5a1a !important; border: 1px solid rgba(255,179,71,.25) !important; }
+.MuiAlert-standardError { background: rgba(255,90,95,.08) !important; color: #8a2a2d !important; border: 1px solid rgba(255,90,95,.2) !important; }
+
+.MuiChip-root {
+  font-family: var(--mono) !important;
+  font-size: 10px !important;
+  font-weight: 500 !important;
+  letter-spacing: .04em !important;
+  text-transform: uppercase !important;
+  border-radius: 3px !important;
+}
+
+.MuiTableCell-root { color: var(--txt) !important; border-bottom-color: var(--line) !important; font-family: var(--sans) !important; }
+.MuiTableCell-head {
+  background: var(--bg-surface) !important;
+  color: var(--dim) !important;
+  font-weight: 500 !important;
+  font-family: var(--mono) !important;
+  font-size: 10px !important;
+  text-transform: uppercase !important;
+  letter-spacing: .05em !important;
+}
+.MuiTableRow-root:hover { background: rgba(20,20,20,.02) !important; }
+
+.MuiCircularProgress-root { color: var(--txt) !important; }
+.MuiTypography-root { color: var(--txt); }
+.MuiDivider-root { border-color: var(--line) !important; }
+
+.MuiDialog-paper {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--line-2) !important;
+  border-radius: 3px !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.MuiTabs-indicator { background-color: var(--txt) !important; height: 1px !important; }
+.MuiTab-root { color: var(--dim) !important; text-transform: uppercase !important; font-weight: 500 !important; font-family: var(--mono) !important; font-size: 10px !important; letter-spacing: .05em !important; }
+.MuiTab-root.Mui-selected { color: var(--txt) !important; }
+
+/* corner bracket utility */
+.brk { position: relative; }
+.brk::before, .brk::after { content: ''; position: absolute; width: 7px; height: 7px; border-color: rgba(20,20,20,.45); border-style: solid; pointer-events: none; }
+.brk::before { top: -4px; left: -4px; border-width: 1px 0 0 1px; }
+.brk::after { bottom: -4px; right: -4px; border-width: 0 1px 1px 0; }
+
+/* rainbow border utility */
+.rainbow-border {
+  position: relative;
+}
+.rainbow-border::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  background: linear-gradient(135deg, #ffb347, #ff8a3d 30%, #ff5a5f 60%, #ff3d8b);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* animations */
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes typing { 0%,100% { opacity: .3; } 50% { opacity: 1; } }

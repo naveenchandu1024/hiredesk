@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: hiredesk-db
+    environment:
+      POSTGRES_DB: hiredesk
+      POSTGRES_USER: hiredesk
+      POSTGRES_PASSWORD: hiredesk
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiredesk"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - hiredesk-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: hiredesk-backend
+    ports:
+      - "8000:8000"
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://hiredesk:hiredesk@db:5432/hiredesk
+    volumes:
+      - ./backend:/app
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - hiredesk-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: hiredesk-frontend
+    ports:
+      - "5173:5173"
+    env_file:
+      - ./frontend/.env
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - hiredesk-net
+
+volumes:
+  pgdata:
+
+networks:
+  hiredesk-net:
+    driver: bridge
